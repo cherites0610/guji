@@ -53,7 +53,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![load_note, save_note])
         .run(tauri::generate_context!())
-        .expect("無法啟動");
+        .expect("股記試驗無法啟動");
 }
 
 #[cfg(test)]
