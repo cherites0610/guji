@@ -22,7 +22,8 @@ export function App() {
   const dialog = useAppDialog()
   const info = useApi('app-info', () => api.getAppInfo())
 
-  const error = info.error?.message ?? info.data?.startupError
+  // 已經開啟過就不因重新讀取失敗而換掉整個畫面，以免輸入到一半的內容不見
+  const error = info.data ? info.data.startupError : info.error?.message
   if (error) {
     return (
       <Window>
@@ -39,7 +40,7 @@ export function App() {
       </Sidebar>
       {/* 換頁時重新建立，捲動位置與輸入內容才不會留到下一頁 */}
       <CurrentPage key={toHref(route)} route={route} />
-      {dialog && <CurrentDialog {...dialog} />}
+      {dialog && <CurrentDialog key={JSON.stringify(dialog)} {...dialog} />}
     </Window>
   )
 }

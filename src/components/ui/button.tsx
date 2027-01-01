@@ -8,9 +8,9 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-ink text-on-ink enabled:hover:opacity-85',
-        outline: 'border border-line bg-page enabled:hover:bg-subtle',
-        link: 'rounded-none font-normal text-muted underline underline-offset-4 enabled:hover:text-ink',
+        primary: 'bg-ink text-on-ink not-disabled:hover:opacity-85',
+        outline: 'border border-line bg-page not-disabled:hover:bg-subtle',
+        link: 'rounded-none font-normal text-muted underline underline-offset-4 not-disabled:hover:text-ink',
       },
       size: { default: 'h-9 px-5 text-body', small: 'h-7 px-3 text-label' },
     },

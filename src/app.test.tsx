@@ -88,3 +88,12 @@ it('寫入後重新讀取畫面上的資料', async () => {
   await act(async () => refreshData())
   expect(container.querySelector('nav section')).toBeNull()
 })
+
+it('重新讀取失敗時保留畫面，清單顯示原因', async () => {
+  await render()
+  vi.spyOn(api, 'getAppInfo').mockRejectedValue(new Error('讀取失敗'))
+  vi.spyOn(api, 'listTransactions').mockRejectedValue(new Error('讀取失敗'))
+  await act(async () => refreshData())
+  expect(title()).toBe('總覽')
+  expect(container.querySelector('nav [role=alert]')?.textContent).toContain('無法讀取股票清單')
+})

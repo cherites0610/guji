@@ -44,7 +44,8 @@ test('對話框的焦點不會跑到後方，按 Esc 關閉後回到原本的按
   for (const key of ['Tab', 'Shift+Tab']) {
     for (let count = 0; count < 15; count += 1) {
       await page.keyboard.press(key)
-      await expect(dialog.locator(':focus')).toHaveCount(1)
+      // 日期欄的月曆圖示在瀏覽器內部，`:focus` 對不到，改看 activeElement
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true)
     }
   }
   // 點擊外側不關閉，避免輸入到一半的內容不見
@@ -57,22 +58,34 @@ test('對話框的焦點不會跑到後方，按 Esc 關閉後回到原本的按
 
 test('從總覽開啟與關閉新增交易', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: '新增交易' }).click()
+  const opener = page.getByRole('button', { name: '新增交易' })
+  await opener.click()
   await expect(page.getByRole('dialog', { name: '新增交易' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(opener).toBeFocused()
 })
 
 test('最小視窗不會超出寬度，過長的對話框可以捲動', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 600 })
   await page.goto('/e2e/gallery.html')
+  await expect(page.getByRole('heading', { name: '股票名稱' })).toBeVisible()
+  const overflowing = await page.evaluate(() =>
+    [...document.querySelectorAll('html, main > div, nav, aside')]
+      .filter((element) => element.scrollWidth > element.clientWidth)
+      .map((element) => element.tagName),
+  )
+  expect(overflowing).toEqual([])
+
   await page.getByRole('button', { name: '開啟對話框' }).click()
-  const size = await page.evaluate(() => [
-    document.documentElement.scrollWidth,
-    document.documentElement.scrollHeight,
-  ])
-  expect(size).toEqual([960, 600])
-  await page.getByRole('button', { name: '儲存' }).scrollIntoViewIfNeeded()
-  await expect(page.getByRole('button', { name: '儲存' })).toBeInViewport({ ratio: 1 })
+  await page.getByLabel('賣出檢討').evaluate((element) => {
+    element.style.height = '400px'
+  })
+  const save = page.getByRole('button', { name: '儲存' })
+  await expect(save).not.toBeInViewport()
+  await page.getByLabel('賣出檢討').hover()
+  await page.mouse.wheel(0, 1000)
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: '關閉' })).toBeInViewport({ ratio: 1 })
   await shot(page, 'minimum-size')
 })

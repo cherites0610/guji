@@ -9,7 +9,7 @@ export function refreshData() {
 }
 
 interface Result<T> {
-  /** 第一次讀取完成前為 undefined；重新讀取時保留舊資料，避免閃爍 */
+  /** 第一次讀取完成前為 undefined；重新讀取時保留舊資料，失敗也不清除 */
   data: T | undefined
   error: ApiError | null
 }
@@ -25,12 +25,18 @@ export function useApi<T>(key: string, load: () => Promise<T>): Result<T> {
     function reload() {
       latest += 1
       const request = latest
-      function finish(next: Result<T>) {
-        if (request === latest) setResult({ key, ...next })
-      }
       run().then(
-        (data) => finish({ data, error: null }),
-        (error: unknown) => finish({ data: undefined, error: toApiError(error) }),
+        (data) => {
+          if (request === latest) setResult({ key, data, error: null })
+        },
+        (error: unknown) => {
+          if (request !== latest) return
+          setResult((previous) => ({
+            key,
+            data: previous?.key === key ? previous.data : undefined,
+            error: toApiError(error),
+          }))
+        },
       )
     }
     reload()

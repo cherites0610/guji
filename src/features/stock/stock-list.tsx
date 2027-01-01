@@ -7,7 +7,14 @@ const statuses: Status[] = ['持有中', '觀察中', '已出清']
 
 /** 左側的股票清單。`activeId` 為目前開啟的股票 */
 export function StockList({ activeId }: { activeId: number | null }) {
-  const { data } = useApi('stock-list', loadStocks)
+  const { data, error } = useApi('stock-list', loadStocks)
+  if (error) {
+    return (
+      <p role="alert" className="mt-4 px-3 text-label">
+        無法讀取股票清單：{error.message}
+      </p>
+    )
+  }
   return statuses.map((status) => {
     const stocks = data?.filter((stock) => stock.status === status) ?? []
     return (
