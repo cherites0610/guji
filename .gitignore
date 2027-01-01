@@ -1,0 +1,32 @@
+# 個人資料
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.csv
+/backups/
+/data/
+
+# 假資料範例可提交
+!/examples/**/*.csv
+
+# 金鑰與環境設定
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 相依套件與建置產物
+node_modules/
+dist/
+target/
+
+# 系統與編輯器
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
