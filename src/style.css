@@ -1,0 +1,14 @@
+body { margin: 0; font: 15px/1.7 'Microsoft JhengHei UI', sans-serif; color: #222; background: #fafafa; }
+main { display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
+section { display: flex; flex-direction: column; min-width: 0; background: #fff; }
+.bar { display: flex; gap: 6px; align-items: center; padding: 8px 16px; border-bottom: 1px solid #ddd; }
+.bar span { margin-left: auto; color: #777; font-size: 13px; }
+button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+button.on { background: #333; color: #fff; }
+section > div:last-child { flex: 1; overflow: auto; }
+.tiptap { min-height: 100%; box-sizing: border-box; padding: 20px 32px; outline: none; }
+.tiptap h2 { font-size: 19px; }
+.tiptap blockquote { margin-left: 0; padding-left: 14px; border-left: 3px solid #bbb; color: #555; }
+aside { overflow: auto; padding: 8px 18px; border-left: 1px solid #ddd; }
+label { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; font-size: 14px; }
+pre { white-space: pre-wrap; word-break: break-word; font-size: 13px; background: #f1f1f1; padding: 10px; }
