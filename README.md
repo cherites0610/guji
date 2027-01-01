@@ -11,6 +11,7 @@
 - [決策紀錄](docs/decisions.md)：定位、技術選型、待確認事項
 - [功能清單](docs/features.md)：v0.1 到 v1.0 的完整功能
 - [資料表設計](docs/database.md)：schema 與損益計算規則
+- [介面設計](docs/design.md)：風格規則與畫面草圖
 - [市場資料來源](docs/market-data.md)：股價來源、授權與更新規則
 - [Git 守則](docs/git.md)：commit、分支與發布規範
 
