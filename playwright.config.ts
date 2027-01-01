@@ -8,6 +8,7 @@ export default defineConfig({
     locale: 'zh-TW',
     timezoneId: 'Asia/Taipei',
     viewport: { width: 1280, height: 820 },
+    screenshot: 'only-on-failure',
   },
   webServer: {
     command: 'pnpm dev',
