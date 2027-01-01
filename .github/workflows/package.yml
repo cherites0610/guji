@@ -2,6 +2,8 @@ name: 打包
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/checks]
 
 permissions:
   contents: read
