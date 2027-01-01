@@ -8,6 +8,6 @@ it('不需要 Tauri 就能開啟畫面', async () => {
   const container = document.createElement('div')
   const root = createRoot(container)
   await act(async () => root.render(<App />))
-  expect(container.querySelector('main')).toBeNull()
+  expect(container.querySelector('main')).not.toBeNull()
   await act(async () => root.unmount())
 })
