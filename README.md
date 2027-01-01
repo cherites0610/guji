@@ -11,6 +11,7 @@
 - [決策紀錄](docs/decisions.md)：定位、技術選型、待確認事項
 - [功能清單](docs/features.md)：v0.1 到 v1.0 的完整功能
 - [資料表設計](docs/database.md)：schema 與損益計算規則
+- [損益標準答案](docs/golden-cases.md)：計算案例與進位規則
 - [介面設計](docs/design.md)：風格規則與畫面草圖
 - [市場資料來源](docs/market-data.md)：股價來源、授權與更新規則
 - [開發流程](docs/workflow.md)：任務、驗收與平行開發規則
