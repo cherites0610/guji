@@ -11,11 +11,16 @@
 - [決策紀錄](docs/decisions.md)：定位、技術選型、待確認事項
 - [功能清單](docs/features.md)：v0.1 到 v1.0 的完整功能
 - [資料表設計](docs/database.md)：schema 與損益計算規則
+- [市場資料來源](docs/market-data.md)：股價來源、授權與更新規則
 - [Git 守則](docs/git.md)：commit、分支與發布規範
 
 ## 技術
 
 Tauri 2 + React + TypeScript + SQLite
+
+## 資料來源
+
+股價資料來自臺灣證券交易所與證券櫃檯買賣中心，依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)使用。
 
 ## 授權
 

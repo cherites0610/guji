@@ -90,7 +90,7 @@ CREATE INDEX idx_transactions_replay
 CREATE UNIQUE INDEX idx_transactions_opening
   ON transactions (account_id, security_id) WHERE type = 'opening';
 
--- 每日收盤價，只保存持有過或觀察過的股票
+-- 每日收盤價，保存全市場，一年約 60 萬筆
 CREATE TABLE daily_prices (
   security_id  INTEGER NOT NULL REFERENCES securities (id) ON DELETE CASCADE,
   date         TEXT NOT NULL,
@@ -208,6 +208,7 @@ CREATE TABLE settings (
 - **買進不會結束觀察**，目標價與檢視日在持有期間仍然有用。全部賣出時詢問是否繼續觀察，不繼續就填入 `ended_date`。
 - **刪除交易時保留筆記**，只解除連結。
 - **筆記連到交易時**，兩者的 `security_id` 必須相同；修改交易的股票時一併更新筆記。
+- **收盤價**的來源與更新規則見 [market-data.md](market-data.md)。
 - **手動輸入的收盤價**不會被自動抓取的資料覆蓋。
 - **股票由上櫃轉上市**時直接更新 `market`，不新增一筆，歷史紀錄才不會斷開。
 - **計算分工**：TypeScript 負責試算、重播與賣超檢查，Rust 負責在同一個資料庫交易內寫入。
