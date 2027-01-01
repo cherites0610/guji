@@ -104,7 +104,7 @@ erDiagram
 | 股數 | `INTEGER`，單位為股（一張 = 1000） |
 | 日期 | `TEXT`，`YYYY-MM-DD`，台灣日期 |
 | 時間戳記 | `TEXT`，UTC ISO 8601 |
-| 資料庫版本 | `PRAGMA user_version` |
+| 資料庫版本 | `PRAGMA user_version`，升級流程見 [app-data.md](app-data.md) |
 | 外鍵 | 每次連線都要執行 `PRAGMA foreign_keys = ON` |
 
 資料庫只擋結構性錯誤；十進位格式、日期格式、賣超等由程式在寫入前檢查。
@@ -309,5 +309,5 @@ CSV 匯入目前不納入設計。
 ## 待確認
 
 - [x] 債券 ETF 證交稅停徵至 2036-12-31，規則與依據見 [golden-cases.md](golden-cases.md)
-- [ ] 手續費試算的進位方式（暫定無條件捨去），以實際對帳單核對
+- [x] 手續費試算採無條件捨去，可手動修改；與對帳單不同時的處理見 [golden-cases.md](golden-cases.md)
 - [ ] 日後支援美股碎股時，股數需改為十進位字串
