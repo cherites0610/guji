@@ -14,6 +14,8 @@ import * as check from './validate'
 
 export type Scenario = 'sample' | 'empty'
 
+type AsyncApi = Omit<Api, 'onBeforeClose'>
+
 /** 同日順序：期初庫存、公司行動、買賣 */
 function seqOf(type: TransactionType) {
   if (type === 'opening') return 0
@@ -90,10 +92,13 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     }
   }
 
-  function saveReason(transaction: Transaction, reason: string | undefined) {
+  function saveReason(transaction: Transaction, reason: string | undefined, oldDate?: string) {
     const type = reasonType(transaction.type)
     const linked = db.notes.filter((note) => note.transactionId === transaction.id)
-    for (const note of linked) note.securityId = transaction.securityId
+    for (const note of linked) {
+      note.securityId = transaction.securityId
+      if (note.noteDate === oldDate) note.noteDate = transaction.eventDate
+    }
 
     // 買賣互換或改成其他類型後，原本的理由不再適用
     for (const note of linked) {
@@ -137,7 +142,6 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
   }
 
   function checkActiveWatch(securityId: number, id?: number) {
-    find(db.securities, securityId)
     const isActive = db.watchEntries.some(
       (entry) => entry.securityId === securityId && entry.endedDate === null && entry.id !== id,
     )
@@ -151,7 +155,7 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     return latest ? [{ ...latest, previousClose: previous?.close ?? null }] : []
   }
 
-  const api: Api = {
+  const api: AsyncApi = {
     getAppInfo: async () => db.info,
 
     listAccounts: async () => db.accounts,
@@ -185,17 +189,19 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     createSecurity: async (input) => {
       check.checkSecurity(input)
       check.required(input.symbol, 'symbol')
-      const { market, symbol } = input
+      const { market, type } = input
+      const [symbol, name] = [input.symbol.trim(), input.name.trim()]
       if (db.securities.some((item) => item.market === market && item.symbol === symbol)) {
         throw validationError('duplicate', '這檔股票已存在', 'symbol')
       }
-      const security = { ...input, id: nextId(db.securities), currency: 'TWD', isActive: true }
+      const id = nextId(db.securities)
+      const security = { id, market, symbol, name, type, currency: 'TWD', isActive: true }
       db.securities.push(security)
       return security
     },
     updateSecurity: async (id, input) => {
       check.checkSecurity(input)
-      return Object.assign(find(db.securities, id), input)
+      return Object.assign(find(db.securities, id), { ...input, name: input.name.trim() })
     },
 
     listTransactions: async (securityId) =>
@@ -212,8 +218,9 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     updateTransaction: async (id, input) => {
       const current = find(db.transactions, id)
       checkTransaction(input, id)
+      const oldDate = current.eventDate
       const transaction = Object.assign(current, toTransaction(input, id))
-      saveReason(transaction, input.reason)
+      saveReason(transaction, input.reason, oldDate)
       return transaction
     },
     deleteTransaction: async (id) => {
@@ -279,6 +286,7 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
         .toSorted((a, b) => compare(b.addedDate, a.addedDate) || b.id - a.id),
     createWatchEntry: async (input) => {
       check.checkWatch(input)
+      find(db.securities, input.securityId)
       checkActiveWatch(input.securityId)
       const entry = { ...input, id: nextId(db.watchEntries), endedDate: null }
       db.watchEntries.push(entry)
@@ -287,12 +295,15 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     updateWatchEntry: async (id, input) => {
       const entry = find(db.watchEntries, id)
       check.checkWatch(input)
+      find(db.securities, input.securityId)
       if (entry.endedDate === null) checkActiveWatch(input.securityId, id)
+      else check.checkEndDate(input.addedDate, entry.endedDate)
       return Object.assign(entry, input)
     },
     endWatchEntry: async (id, endedDate) => {
-      check.checkDate(endedDate, 'endedDate')
-      return Object.assign(find(db.watchEntries, id), { endedDate })
+      const entry = find(db.watchEntries, id)
+      check.checkEndDate(entry.addedDate, endedDate)
+      return Object.assign(entry, { endedDate })
     },
 
     createBackup: async () => {
@@ -303,13 +314,18 @@ export function createMockApi(scenario: Scenario = 'sample'): Api {
     restoreBackup: async () => {
       Object.assign(db, structuredClone(sample))
     },
+
+    openSourceCode: async () => {
+      window.open('https://github.com/cherites0610/guji', '_blank', 'noopener')
+    },
   }
 
-  return detached(api)
+  // 瀏覽器分頁無法等待，不做任何事
+  return { ...detached(api), onBeforeClose: () => () => {} }
 }
 
 /** 傳入與傳回的都是複本，畫面改到手上的物件時不會影響資料，與實際經過 Tauri 相同 */
-function detached(api: Api): Api {
+function detached(api: AsyncApi): AsyncApi {
   const entries = Object.entries(api).map(([name, method]) => [
     name,
     async (...args: unknown[]) => {
@@ -317,5 +333,5 @@ function detached(api: Api): Api {
       return structuredClone(await call(...structuredClone(args)))
     },
   ])
-  return Object.fromEntries(entries) as Api
+  return Object.fromEntries(entries) as AsyncApi
 }

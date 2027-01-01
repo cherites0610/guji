@@ -101,6 +101,7 @@ export function checkWatch(input: WatchInput) {
   optional(date, input.nextReviewDate, 'nextReviewDate')
 }
 
-export function checkDate(value: string, field: string) {
-  date(value, field)
+export function checkEndDate(addedDate: string, endedDate: string) {
+  date(endedDate, 'endedDate')
+  if (endedDate < addedDate) throw validationError('invalid', '不可早於加入日', 'endedDate')
 }

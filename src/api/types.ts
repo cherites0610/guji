@@ -77,6 +77,7 @@ export interface TransactionInput extends Omit<Transaction, 'id' | 'seq'> {
   /**
    * 買進理由或賣出檢討，與交易一起寫入，任一失敗則都不寫入。
    * 修改時省略代表不變，空字串代表刪除。買賣以外的類型不可填寫。
+   * 修改成交日時，原本同一天的理由一併改為新日期。
    */
   reason?: string
 }
@@ -174,8 +175,12 @@ export interface Api {
   /** 有交易、筆記或觀察的股票 */
   listMySecurities(): Promise<Security[]>
   getSecurity(id: number): Promise<Security>
-  /** 代號開頭或名稱包含關鍵字，代號完全相同的排最前面 */
+  /**
+   * 代號開頭或名稱包含關鍵字，代號完全相同的排最前面。
+   * 有筆數上限，「我的股票」要另外從 listMySecurities 篩選才不會遺漏
+   */
   searchSecurities(query: string, limit?: number): Promise<Security[]>
+  /** 代號與名稱會去除前後空白 */
   createSecurity(input: SecurityInput): Promise<Security>
   updateSecurity(id: number, input: SecurityUpdate): Promise<Security>
 
@@ -207,6 +212,7 @@ export interface Api {
   listWatchEntries(securityId?: number): Promise<WatchEntry[]>
   createWatchEntry(input: WatchInput): Promise<WatchEntry>
   updateWatchEntry(id: number, input: WatchInput): Promise<WatchEntry>
+  /** 結束日不可早於加入日 */
   endWatchEntry(id: number, endedDate: IsoDate): Promise<WatchEntry>
 
   /** 讓使用者選擇位置並備份，傳回檔案位置；取消則為 null */
@@ -215,4 +221,9 @@ export interface Api {
   chooseBackup(): Promise<string | null>
   /** 先自動備份，再取代目前所有資料 */
   restoreBackup(path: string): Promise<void>
+
+  /** 用瀏覽器開啟原始碼網頁 */
+  openSourceCode(): Promise<void>
+  /** 關閉視窗前先等 handler 完成，例如存完筆記。傳回取消註冊的函式 */
+  onBeforeClose(handler: () => Promise<void>): () => void
 }

@@ -181,6 +181,12 @@ describe('交易', () => {
     expect(await api.listNotes({ type: 'buy_reason', securityId: MEDIATEK })).toHaveLength(1)
   })
 
+  it('修改成交日時，同一天的理由跟著移動', async () => {
+    const { id } = await api.createTransaction({ ...buy, reason: '便宜' })
+    await api.updateTransaction(id, { ...buy, eventDate: '2026-12-01' })
+    expect(await api.listNotes({ securityId: FOXCONN })).toMatchObject([{ noteDate: '2026-12-01' }])
+  })
+
   it('刪除後保留筆記，改為一般筆記', async () => {
     await api.deleteTransaction(1)
     expect(await api.getNote(2)).toMatchObject({ type: 'general', transactionId: null })
@@ -217,7 +223,10 @@ describe('股票、收盤價與觀察', () => {
 
   it('不可重複新增股票', async () => {
     const input = { market: 'TWSE', symbol: '2330', name: '重複', type: 'stock' } as const
-    expect(await failure(api.createSecurity(input))).toMatchObject({ code: 'duplicate' })
+    for (const symbol of ['2330', ' 2330 ']) {
+      const promise = api.createSecurity({ ...input, symbol })
+      expect(await failure(promise)).toMatchObject({ code: 'duplicate' })
+    }
   })
 
   it('手動收盤價取代同日資料', async () => {
@@ -243,7 +252,10 @@ describe('股票、收盤價與觀察', () => {
       nextReviewDate: null,
     }
     expect(await failure(api.createWatchEntry(input))).toMatchObject({ code: 'duplicate' })
+    expect(await failure(api.endWatchEntry(2, '2026-10-04'))).toMatchObject({ field: 'endedDate' })
     await api.endWatchEntry(2, '2026-12-31')
+    const missing = api.updateWatchEntry(2, { ...input, securityId: 999 })
+    expect(await failure(missing)).toMatchObject({ code: 'not_found' })
     await api.createWatchEntry(input)
     expect(await api.listWatchEntries(MEDIATEK)).toHaveLength(2)
   })
