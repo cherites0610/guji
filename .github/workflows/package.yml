@@ -1,0 +1,40 @@
+name: 打包
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows 安裝檔
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: rustup toolchain install
+        working-directory: src-tauri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build -- --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guji-windows-setup
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+      - name: 安裝、開啟、移除
+        shell: pwsh
+        run: .github/scripts/smoke-test.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-test
+          path: smoke-test.png
+          if-no-files-found: ignore
