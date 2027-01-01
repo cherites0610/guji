@@ -4,12 +4,96 @@
 
 ## 關聯
 
-```
-accounts ──< transactions >── securities ──< daily_prices
-                  │                │
-                  └──< notes >─────┤
-                         │         └──< watch_entries
-                     note_tags >── tags
+`||` 代表必須連結，`|o` 代表可以不連結。圖中省略 `is_active` 與建立、更新時間；完整定義以下方 Schema 為準。
+
+```mermaid
+erDiagram
+  accounts ||--o{ transactions : "記帳"
+  securities ||--o{ transactions : "交易"
+  securities ||--o{ daily_prices : "收盤價"
+  securities ||--o{ watch_entries : "觀察"
+  securities |o--o{ notes : "筆記"
+  transactions |o--o{ notes : "理由與檢討"
+  notes ||--o{ note_tags : "標記"
+  tags ||--o{ note_tags : "標記"
+
+  daily_prices {
+    INTEGER security_id PK, FK "股票"
+    TEXT date PK "日期"
+    TEXT close "收盤價"
+    TEXT source "官方或手動"
+  }
+
+  securities {
+    INTEGER id PK
+    TEXT market "上市或上櫃"
+    TEXT symbol "代號"
+    TEXT name "名稱"
+    TEXT type "股票或 ETF"
+    TEXT currency "幣別"
+  }
+
+  watch_entries {
+    INTEGER id PK
+    INTEGER security_id FK "股票"
+    TEXT added_date "加入日"
+    TEXT reason "加入原因"
+    TEXT price_at_add "加入時股價"
+    TEXT target_price "目標價"
+    TEXT next_review_date "下次檢視日"
+    TEXT ended_date "結束日，空值為進行中"
+  }
+
+  accounts {
+    INTEGER id PK
+    TEXT name UK "名稱"
+    TEXT fee_rate "手續費率"
+    TEXT fee_discount "手續費折扣"
+    TEXT min_fee "整股最低手續費"
+    TEXT min_fee_odd "零股最低手續費"
+  }
+
+  transactions {
+    INTEGER id PK
+    INTEGER account_id FK "帳戶"
+    INTEGER security_id FK "股票"
+    TEXT type "7 種類型"
+    TEXT event_date "日期"
+    INTEGER seq "同日順序"
+    INTEGER shares_delta "股數增減"
+    TEXT price "成交單價"
+    TEXT amount "金額"
+    TEXT fee "手續費"
+    TEXT tax "證交稅"
+    TEXT nhi_premium "補充保費"
+    TEXT per_share "每股股利"
+    TEXT pay_date "發放日"
+  }
+
+  notes {
+    INTEGER id PK
+    INTEGER security_id FK "股票，可空"
+    INTEGER transaction_id FK "交易，可空"
+    TEXT type "4 種類型"
+    TEXT title "標題"
+    TEXT body "Markdown"
+    TEXT note_date "日期"
+  }
+
+  tags {
+    INTEGER id PK
+    TEXT name UK "名稱"
+  }
+
+  note_tags {
+    INTEGER note_id PK, FK "筆記"
+    INTEGER tag_id PK, FK "標籤"
+  }
+
+  settings {
+    TEXT key PK
+    TEXT value "JSON"
+  }
 ```
 
 ## 共通規則
