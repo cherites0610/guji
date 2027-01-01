@@ -6,6 +6,8 @@
 
 - `docs/decisions.md`：已定案的決策、設計原則與待確認事項
 - `docs/features.md`：功能清單與版本規劃
+- `docs/workflow.md`：開發流程、驗收規範，以及必須停下來問的情況
+- `docs/tasks.md`：v0.1 任務與驗收條件
 - `docs/git.md`：Git 守則，commit、開分支或發 PR 前必讀
 
 ## 必守規則

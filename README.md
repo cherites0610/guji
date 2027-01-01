@@ -13,6 +13,8 @@
 - [資料表設計](docs/database.md)：schema 與損益計算規則
 - [介面設計](docs/design.md)：風格規則與畫面草圖
 - [市場資料來源](docs/market-data.md)：股價來源、授權與更新規則
+- [開發流程](docs/workflow.md)：任務、驗收與平行開發規則
+- [v0.1 任務清單](docs/tasks.md)：各任務的範圍與驗收條件
 - [Git 守則](docs/git.md)：commit、分支與發布規範
 
 ## 技術
