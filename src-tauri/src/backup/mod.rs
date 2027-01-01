@@ -1,1 +1,195 @@
 //! 備份與還原
+
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use rusqlite::{Connection, OpenFlags, backup::Backup};
+
+/// 自動備份保留的份數
+const KEEP: usize = 10;
+const PREFIX: &str = "auto-";
+const EXTENSION: &str = ".db";
+
+#[derive(Debug)]
+pub enum BackupError {
+    Io(io::Error),
+    Sqlite(rusqlite::Error),
+    /// 備份檔寫完後檢查不通過
+    Damaged(String),
+}
+
+impl fmt::Display for BackupError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "{e}"),
+            Self::Sqlite(e) => write!(f, "{e}"),
+            Self::Damaged(reason) => write!(f, "備份檔檢查不通過：{reason}"),
+        }
+    }
+}
+
+impl std::error::Error for BackupError {}
+
+impl From<io::Error> for BackupError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e)
+    }
+}
+
+impl From<rusqlite::Error> for BackupError {
+    fn from(e: rusqlite::Error) -> Self {
+        Self::Sqlite(e)
+    }
+}
+
+/// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份
+pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
+    fs::create_dir_all(dir)?;
+    // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
+    let partial = dir.join("auto.partial");
+    let result = write_verified(conn, &partial).and_then(|()| {
+        let target = unused_path(conn, dir)?;
+        fs::rename(&partial, &target)?;
+        Ok(target)
+    });
+    match result {
+        Ok(target) => {
+            prune(dir, &target);
+            Ok(target)
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&partial);
+            Err(e)
+        }
+    }
+}
+
+fn write_verified(conn: &Connection, path: &Path) -> Result<(), BackupError> {
+    if path.exists() {
+        fs::remove_file(path)?;
+    }
+    let mut copy = Connection::open(path)?;
+    Backup::new(conn, &mut copy)?.run_to_completion(1000, Duration::ZERO, None)?;
+    copy.close().map_err(|(_, e)| e)?;
+
+    let copy = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let report: String = copy.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+    if report == "ok" {
+        Ok(())
+    } else {
+        Err(BackupError::Damaged(report))
+    }
+}
+
+/// 檔名含 UTC 時間，依檔名排序就是依時間排序
+fn unused_path(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
+    let time: String = conn.query_row(
+        "SELECT replace(strftime('%Y%m%d-%H%M%f', 'now'), '.', '')",
+        [],
+        |row| row.get(0),
+    )?;
+    let path = (0..)
+        .map(|n| dir.join(format!("{PREFIX}{time}-{n:03}{EXTENSION}")))
+        .find(|path| !path.exists())
+        .expect("編號不會用完");
+    Ok(path)
+}
+
+/// 刪不掉舊備份時不影響這次的結果，下次會再試
+fn prune(dir: &Path, newest: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut old: Vec<PathBuf> = entries
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| path != newest && is_auto(path))
+        .collect();
+    old.sort();
+    let extra = (old.len() + 1).saturating_sub(KEEP);
+    for path in &old[..extra] {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn is_auto(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with(PREFIX) && name.ends_with(EXTENSION))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::test_dir::TestDir;
+
+    fn sample() -> Connection {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE t (v TEXT); INSERT INTO t VALUES ('資料')")
+            .unwrap();
+        conn
+    }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn 備份檔內容與原資料相同() {
+        let dir = TestDir::new();
+        let path = create_auto(&sample(), dir.path()).unwrap();
+        let copy = Connection::open(path).unwrap();
+        let value: String = copy
+            .query_row("SELECT v FROM t", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(value, "資料");
+    }
+
+    #[test]
+    fn 只保留最近十份且不動其他檔案() {
+        let dir = TestDir::new();
+        fs::write(dir.path().join("我的備份.db"), "手動").unwrap();
+        let conn = sample();
+        let created: Vec<String> = (0..12)
+            .map(|_| {
+                let path = create_auto(&conn, dir.path()).unwrap();
+                path.file_name().unwrap().to_str().unwrap().to_owned()
+            })
+            .collect();
+        let mut expected = created[2..].to_vec();
+        expected.push("我的備份.db".into());
+        assert_eq!(names(dir.path()), expected);
+    }
+
+    #[test]
+    fn 電腦時間倒退時仍保留剛產生的備份() {
+        let dir = TestDir::new();
+        for n in 0..10 {
+            let name = format!("auto-99990101-00000000{n}-000.db");
+            fs::write(dir.path().join(name), "").unwrap();
+        }
+        let path = create_auto(&sample(), dir.path()).unwrap();
+        assert!(path.exists());
+        assert_eq!(names(dir.path()).len(), 10);
+    }
+
+    #[test]
+    fn 備份失敗時不刪除舊備份() {
+        let dir = TestDir::new();
+        for n in 0..12 {
+            fs::write(dir.path().join(format!("auto-2026010{n:02}.db")), "").unwrap();
+        }
+        // 同名資料夾擋住暫存檔，模擬無法寫入
+        fs::create_dir(dir.path().join("auto.partial")).unwrap();
+        let before = names(dir.path());
+        assert!(create_auto(&sample(), dir.path()).is_err());
+        assert_eq!(names(dir.path()), before);
+    }
+}

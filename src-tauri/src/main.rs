@@ -22,6 +22,11 @@ fn main() {
                 let _ = window.set_focus();
             }
         }))
+        .setup(|app| {
+            app.manage(db::Database::open(&app.path().app_data_dir()?));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![db::startup_error])
         .run(context)
         .expect("股記無法啟動");
 }
