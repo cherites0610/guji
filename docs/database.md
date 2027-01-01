@@ -104,7 +104,7 @@ erDiagram
 | 股數 | `INTEGER`，單位為股（一張 = 1000） |
 | 日期 | `TEXT`，`YYYY-MM-DD`，台灣日期 |
 | 時間戳記 | `TEXT`，UTC ISO 8601 |
-| 資料庫版本 | `PRAGMA user_version` |
+| 資料庫版本 | `PRAGMA user_version`，升級流程見 [app-data.md](app-data.md) |
 | 外鍵 | 每次連線都要執行 `PRAGMA foreign_keys = ON` |
 
 資料庫只擋結構性錯誤；十進位格式、日期格式、賣超等由程式在寫入前檢查。
