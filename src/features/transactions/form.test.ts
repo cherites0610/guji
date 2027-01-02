@@ -238,6 +238,39 @@ describe('賣超', () => {
   })
 })
 
+it('把分割改到之後的賣出後面時，指出賣超的是哪一筆', () => {
+  const split: Transaction = {
+    ...blank,
+    id: 3,
+    type: 'split',
+    eventDate: '2026-05-01',
+    sharesDelta: 3000,
+    amount: '0',
+  }
+  const sale = { ...sell, sharesDelta: -3000 }
+  const context = contextOf([buy, split, sale], split)
+  const values = toValues(split, { buy: '', sell: '' }, context)
+  expect(values.sharesAfter).toBe('4000')
+  const moved = analyze({ ...values, eventDate: '2026-12-01' }, context)
+  expect(moved.problem).toMatchObject({ field: null, conflictId: sale.id })
+})
+
+it('同一天除權又除息時，現金股利以除權前的股數試算', () => {
+  const stock: Transaction = {
+    ...blank,
+    id: 3,
+    type: 'stock_dividend',
+    eventDate: '2026-07-01',
+    sharesDelta: 50,
+    amount: '0',
+  }
+  const values = valuesOf('cash_dividend', { eventDate: '2026-07-01', perShare: '5' })
+  expect(analyze(values, contextOf([buy, stock])).estimate.amount).toBe('5000')
+  expect(
+    analyze({ ...values, eventDate: '2026-07-02' }, contextOf([buy, stock])).estimate.amount,
+  ).toBe('5250')
+})
+
 it('刪除前後的變化', () => {
   const { before, after, problem } = analyzeRemoval([buy, sell], sell)
   expect(problem).toBeNull()

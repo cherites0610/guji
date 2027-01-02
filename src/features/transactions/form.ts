@@ -107,8 +107,14 @@ export function analyze(values: FormValues, context: FormContext): Analysis {
       row.id !== editing?.id && row.securityId === security?.id && row.accountId === account.id,
   )
   const position = { id: editing?.id ?? null, type, eventDate } as LedgerEvent
-  const sharesBefore =
-    holdingOf(others.filter((row) => compareEvents(row, position) < 0))?.shares ?? 0
+  let sharesBefore = 0
+  let problem: Problem | null = null
+  try {
+    sharesBefore = replay(others.filter((row) => isBefore(row, position)))[0]?.shares ?? 0
+  } catch (error) {
+    // 例如把分割改到後面的賣出之後，那筆賣出就會賣超
+    problem = toProblem(error, position)
+  }
 
   const estimate = estimateFees(values, context, sharesBefore)
   const { errors, fields } = parse(values, estimate, sharesBefore)
@@ -117,13 +123,13 @@ export function analyze(values: FormValues, context: FormContext): Analysis {
     sharesBefore,
     estimate,
     errors,
-    problem: null,
+    problem,
     input: null,
     original: holdingOf(others),
     after: null,
     step: null,
   }
-  if (!security || Object.keys(errors).length > 0) return result
+  if (problem || !security || Object.keys(errors).length > 0) return result
 
   result.input = { ...fields, accountId: account.id, securityId: security.id }
   const draft: LedgerEvent = { ...result.input, id: editing?.id ?? null }
@@ -141,6 +147,15 @@ export function analyze(values: FormValues, context: FormContext): Analysis {
     result.problem = toProblem(error, draft)
   }
   return result
+}
+
+/** 是否算進這筆交易之前的庫存 */
+function isBefore(row: LedgerEvent, position: LedgerEvent) {
+  // 同一天除權又除息時，兩者都以前一天的股數計算，與輸入順序無關
+  if (position.type.endsWith('dividend') && row.eventDate === position.eventDate) {
+    return row.type === 'opening'
+  }
+  return compareEvents(row, position) < 0
 }
 
 /** 刪除前後的狀況；刪除後會賣超時只有 `problem` */
@@ -397,6 +412,16 @@ export function reasonsOf(transactionId: number, notes: Note[]): FormValues['rea
     return note ? plainText(note.body) : ''
   }
   return { buy: textOf('buy_reason'), sell: textOf('sell_review') }
+}
+
+/** 理由在筆記畫面加上了粗體等格式，改成純文字會不見 */
+export function hasFormat(transactionId: number, notes: Note[]) {
+  return notes.some(
+    ({ transactionId: id, type, body }) =>
+      id === transactionId &&
+      (type === 'buy_reason' || type === 'sell_review') &&
+      toMarkdown(plainText(body)) !== body.trim(),
+  )
 }
 
 /** 要寫入的理由，沒有改過則為 undefined，才不會弄丟在筆記畫面加上的格式 */

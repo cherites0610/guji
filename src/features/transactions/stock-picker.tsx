@@ -25,7 +25,8 @@ export function StockPicker({ value, onChange, mine, error }: StockPickerProps) 
   const [query, setQuery] = useState<string | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const keyword = (query ?? '').trim()
+  // 注音選字途中的內容不用來搜尋
+  const [keyword, setKeyword] = useState('')
   const found = useApi(`pick-${keyword}`, async () =>
     keyword === '' ? mine : api.searchSecurities(keyword, LIMIT),
   )
@@ -33,8 +34,15 @@ export function StockPicker({ value, onChange, mine, error }: StockPickerProps) 
 
   function close() {
     setQuery(null)
+    setKeyword('')
     setIsOpen(false)
     setActive(0)
+  }
+
+  function search(text: string) {
+    setKeyword(text.trim())
+    setActive(0)
+    setIsOpen(true)
   }
 
   function pick(security: Security) {
@@ -74,15 +82,20 @@ export function StockPicker({ value, onChange, mine, error }: StockPickerProps) 
           value={query ?? (value ? labelOf(value) : '')}
           onChange={(event) => {
             setQuery(event.target.value)
-            setActive(0)
-            setIsOpen(true)
+            if (!(event.nativeEvent as InputEvent).isComposing) search(event.target.value)
           }}
+          onCompositionEnd={(event) => search(event.currentTarget.value)}
           onFocus={(event) => event.target.select()}
           onClick={() => setIsOpen(true)}
           onBlur={close}
           onKeyDown={onKeyDown}
         />
       </Field>
+      {isOpen && found.error && (
+        <p role="alert" className="mt-1.5 text-label font-medium">
+          無法搜尋：{found.error.message}
+        </p>
+      )}
       {isOpen && found.data && (
         <div
           // 點選項目時焦點留在輸入框，才不會先關閉

@@ -146,6 +146,41 @@ it('手動改過的費用會標示，可重新試算', async () => {
   expect(input('手續費').value).toBe('110')
 })
 
+it('看過其他類型再回來，輸入的內容不變', async () => {
+  await open({ securityId: TSMC, transactionType: 'sell' })
+  await type('手續費', '150')
+  await click('其他')
+  await click('賣出')
+  expect(input('手續費').value).toBe('150')
+  await click('其他')
+  await click('分割')
+  await type('不足一股折發的現金', '6')
+  await click('換其他類型')
+  await click('分割')
+  expect(input('不足一股折發的現金').value).toBe('6')
+})
+
+it('理由有格式時，提醒修改後會變成純文字', async () => {
+  const hint = '在這裡修改會變成純文字'
+  await open({ transactionId: 3 })
+  expect(textOf(dialog())).not.toContain(hint)
+  await act(async () => closeDialog())
+  const notes = await api.listNotes({ securityId: TSMC, type: 'buy_reason' })
+  const note = notes.find((row) => row.transactionId === 3)
+  if (!note) throw new Error('找不到理由')
+  await api.updateNote(note.id, { ...note, body: '**營收**成長' })
+  await open({ transactionId: 3 })
+  expect(input('買進理由').value).toBe('營收成長')
+  expect(textOf(dialog())).toContain(hint)
+})
+
+it('無法搜尋股票時說明原因', async () => {
+  await open()
+  vi.mocked(api.searchSecurities).mockRejectedValue(new Error('資料庫無法讀取'))
+  await type('股票', '23')
+  expect(alerts()).toEqual(['無法搜尋：資料庫無法讀取'])
+})
+
 it('賣超時說明原因且不能儲存', async () => {
   await open({ securityId: TSMC, transactionType: 'sell' })
   await type('股數', '900')

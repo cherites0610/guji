@@ -23,6 +23,7 @@ import {
   type FieldName,
   type FormContext,
   type FormValues,
+  hasFormat,
   isSoldOut,
   newValues,
   reasonsBeforeSale,
@@ -88,8 +89,10 @@ export function TransactionForm(props: TransactionFormProps) {
   }
 
   function choose(next: TransactionType) {
-    setValues((previous) => changeType(previous, next, initial))
     setIsChoosing(false)
+    // 只是看過其他類型又回來，輸入的內容不變
+    if (next === type) return
+    setValues((previous) => changeType(previous, next, initial))
     setIsSubmitted(false)
     setIsReminded(false)
     setSaveError(null)
@@ -103,6 +106,11 @@ export function TransactionForm(props: TransactionFormProps) {
     return (isSubmitted && errors[name]) || null
   }
 
+  // 改過理由才會寫入，因此只在修改時提醒
+  const losesFormat =
+    editing !== null && editing.type === type && hasFormat(editing.id, notes)
+      ? '這則內容有粗體等格式，在這裡修改會變成純文字。要保留格式請到筆記修改。'
+      : undefined
   const needsReason =
     type === 'buy' &&
     values.reasons.buy.trim() === '' &&
@@ -203,6 +211,7 @@ export function TransactionForm(props: TransactionFormProps) {
             {(type === 'buy' || type === 'sell') && (
               <Field
                 label={type === 'buy' ? '買進理由' : '賣出檢討'}
+                hint={losesFormat}
                 error={
                   isReminded && needsReason
                     ? '還沒寫下理由，以後會看不到當初的想法。再按一次儲存就不填。'

@@ -40,14 +40,14 @@ test('最小視窗的每種交易類型都不會超出寬度', async ({ page }) 
     expect(await overflowing(page)).toEqual([])
     await shot(page, `transaction-minimum-${name}`)
   }
+  await page.getByRole('radio', { name: '其他' }).click()
+  await shot(page, 'transaction-others')
   for (const name of ['期初庫存', '股票股利', '分割', '減資']) {
-    await page.getByRole('radio', { name: '其他' }).click()
-    await expect(page.getByRole('button', { name })).toBeVisible()
-    if (name === '期初庫存') await shot(page, 'transaction-others')
     await page.getByRole('button', { name }).click()
     await expect(page.getByRole('heading', { name })).toBeVisible()
     expect(await overflowing(page)).toEqual([])
     await shot(page, `transaction-minimum-${name}`)
+    await page.getByRole('button', { name: '換其他類型' }).click()
   }
 })
 
