@@ -117,6 +117,12 @@ const isEmptyBlock = ({ type, content = [] }: JSONContent) =>
   (type === 'paragraph' && content.length === 0) ||
   (type === 'heading' && !content.some((child) => child.text?.trim()))
 
+/** 清單與引用內沒有文字的小標題無法原樣還原，改存成空白段落 */
+function replaceEmptyHeadings(node: JSONContent): JSONContent {
+  if (node.type === 'heading') return isEmptyBlock(node) ? { type: 'paragraph' } : node
+  return node.content ? { ...node, content: node.content.map(replaceEmptyHeadings) } : node
+}
+
 /** 套件會跳脫所有可能的符號；關掉的語法不必跳脫，搜尋原文才找得到 */
 function unescapeUnused(markdown: string) {
   return markdown
@@ -148,5 +154,8 @@ export function serializeNote(content: JSONContent) {
   const blocks = content.content ?? []
   // 最後的空白段落是編輯器為了方便輸入而留的；沒有文字的小標題也不存
   const last = blocks.findLastIndex((block) => !isEmptyBlock(block))
-  return unescapeUnused(manager.serialize({ ...content, content: blocks.slice(0, last + 1) }))
+  const kept = blocks
+    .slice(0, last + 1)
+    .map((block) => (block.type === 'heading' ? block : replaceEmptyHeadings(block)))
+  return unescapeUnused(manager.serialize({ ...content, content: kept }))
 }

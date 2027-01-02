@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { openDialog } from '@/dialogs'
 import { compare } from '@/domain/portfolio'
 import { formatDate, formatDecimal, formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -16,7 +17,16 @@ export function StockHeader({ stock }: { stock: Stock }) {
           {security.name}{' '}
           <span className="text-dialog font-normal text-muted">{security.symbol}</span>
         </h1>
-        <p className="text-label text-muted">{describeStock(stock)}</p>
+        <p className="text-label text-muted">
+          {describeStock(stock)}{' '}
+          <Button
+            variant="link"
+            aria-label="修改股票"
+            onClick={() => openDialog({ name: 'security', securityId: security.id })}
+          >
+            修改
+          </Button>
+        </p>
       </div>
       <div className="shrink-0 text-right">
         {price ? (
