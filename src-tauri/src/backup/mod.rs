@@ -8,6 +8,10 @@ use std::time::Duration;
 
 use rusqlite::{Connection, OpenFlags, backup::Backup};
 
+// 任務 20 註冊指令之前，只有測試會用到
+#[allow(dead_code)]
+mod manual;
+
 /// 自動備份保留的份數
 const KEEP: usize = 10;
 const PREFIX: &str = "auto-";
@@ -46,18 +50,18 @@ impl From<rusqlite::Error> for BackupError {
 }
 
 /// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份。
-/// 已有內容相同的備份時直接沿用，升級反覆失敗才不會把較舊的備份擠掉
+/// 已有內容相同的備份時只留新的這份，升級反覆失敗才不會把較舊的備份擠掉
 pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
     fs::create_dir_all(dir)?;
     // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
     let partial = dir.join("auto.partial");
     let result = write_verified(conn, &partial).and_then(|()| {
-        if let Some(existing) = find_same(dir, &partial)? {
-            fs::remove_file(&partial)?;
-            return Ok(existing);
-        }
+        let same = find_same(dir, &partial)?;
         let target = unused_path(conn, dir)?;
         fs::rename(&partial, &target)?;
+        if let Some(old) = same {
+            let _ = fs::remove_file(old);
+        }
         Ok(target)
     });
     match result {
@@ -186,14 +190,15 @@ mod tests {
     }
 
     #[test]
-    fn 內容相同時沿用原本的備份() {
+    fn 內容相同時只留最新的一份() {
         let dir = TestDir::new();
         let conn = sample();
-        let first = create_auto(&conn, dir.path()).unwrap();
-        assert_eq!(create_auto(&conn, dir.path()).unwrap(), first);
+        create_auto(&conn, dir.path()).unwrap();
+        let latest = create_auto(&conn, dir.path()).unwrap();
+        assert!(latest.exists());
         assert_eq!(names(dir.path()).len(), 1);
         conn.execute("INSERT INTO t VALUES ('新資料')", []).unwrap();
-        assert_ne!(create_auto(&conn, dir.path()).unwrap(), first);
+        create_auto(&conn, dir.path()).unwrap();
         assert_eq!(names(dir.path()).len(), 2);
     }
 

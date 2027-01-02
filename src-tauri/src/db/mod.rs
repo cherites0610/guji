@@ -7,7 +7,7 @@ pub mod accounts;
 pub mod check;
 #[allow(dead_code)]
 pub mod error;
-mod migrate;
+pub mod migrate;
 #[allow(dead_code)]
 pub mod notes;
 #[allow(dead_code)]
