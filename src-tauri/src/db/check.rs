@@ -18,6 +18,16 @@ pub fn decimal(value: &str, field: &'static str) -> Result<()> {
     }
 }
 
+/// 大於 0
+pub fn positive(value: &str, field: &'static str) -> Result<()> {
+    decimal(value, field)?;
+    if value.bytes().all(|b| matches!(b, b'0' | b'.')) {
+        Err(ApiError::invalid(field, "必須大於 0"))
+    } else {
+        Ok(())
+    }
+}
+
 /// `YYYY-MM-DD`，且確實有這一天
 pub fn date(value: &str, field: &'static str) -> Result<()> {
     if is_date(value) {
@@ -81,6 +91,16 @@ mod tests {
             "", "-1", "+1", "1,000", "01", ".5", "5.", "1.2.3", "1e3", " 1", "１", "NaN",
         ] {
             assert!(decimal(value, "amount").is_err(), "{value}");
+        }
+    }
+
+    #[test]
+    fn 大於零() {
+        for value in ["0.01", "10", "580.5"] {
+            assert!(positive(value, "targetPrice").is_ok(), "{value}");
+        }
+        for value in ["0", "0.00", "-1", ""] {
+            assert!(positive(value, "targetPrice").is_err(), "{value}");
         }
     }
 
