@@ -73,7 +73,8 @@ test('最小視窗的個股頁不會超出寬度', async ({ page }) => {
   await page.goto('/#/stocks/1')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('台積電 2330')
   const overflowing = await page.evaluate(() =>
-    [...document.querySelectorAll('main, main *, aside, aside *')]
+    // sr-only 的文字本來就會裁切
+    [...document.querySelectorAll('main, main :not(.sr-only), aside, aside :not(.sr-only)')]
       .filter((element) => element.scrollWidth > element.clientWidth + 1)
       .filter((element) => getComputedStyle(element).display !== 'inline')
       .map((element) => element.outerHTML.slice(0, 120)),

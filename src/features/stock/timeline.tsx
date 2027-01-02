@@ -9,7 +9,7 @@ import { buildTimeline, compare, daysBetween, type TimelineItem } from '@/domain
 import { formatDecimal, formatMonthDay } from '@/lib/format'
 import { noteTypeLabels, transactionTypeLabels } from '@/lib/labels'
 import { navigate } from '@/router'
-import { summarizeNote } from './note-text'
+import { plainText, summarizeNote } from './note-text'
 import { formatNearDate, type Stock } from './stock-data'
 
 const filters = [
@@ -220,7 +220,7 @@ function TransactionContent({
             {buyReasons.map((note) => (
               <p key={note.id} className="leading-7 whitespace-pre-wrap">
                 <span className="mr-3.5">{formatNearDate(note.noteDate, event.eventDate)}</span>
-                {note.body}
+                {plainText(note.body)}
               </p>
             ))}
           </div>
@@ -239,7 +239,7 @@ function TransactionContent({
 function Reasons({ notes, className }: { notes: Note[]; className: string }) {
   return notes.map((note) => (
     <p key={note.id} className={`whitespace-pre-wrap ${className}`}>
-      {note.body}
+      {plainText(note.body)}
     </p>
   ))
 }

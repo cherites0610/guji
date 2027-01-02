@@ -9,7 +9,8 @@ export function summarizeNote(body: string): string {
   return rest.length > 0 ? `${text} …` : text
 }
 
-function plainText(markdown: string) {
+/** 完整內容，去除 Markdown 符號 */
+export function plainText(markdown: string) {
   return markdown
     .replace(/^(#{1,6}|>) /gm, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')

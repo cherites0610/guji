@@ -7,6 +7,7 @@ import { openDialog } from '@/dialogs'
 import { averageCost } from '@/domain/ledger'
 import { buyReasons, compare, daysBetween } from '@/domain/portfolio'
 import { formatDate, formatDecimal, formatMonthDay, formatPercent } from '@/lib/format'
+import { plainText } from './note-text'
 import { formatNearDate, type Stock, targetDistance } from './stock-data'
 
 /** 右側卡片，依狀態顯示不同內容 */
@@ -128,7 +129,7 @@ function BuyReasonsCard({ stock: { summary, notes, today } }: { stock: Stock }) 
               {formatNearDate(noteDate, today)}
               {labelOf(transactionId)}
             </p>
-            <p className="whitespace-pre-wrap">{body}</p>
+            <p className="whitespace-pre-wrap">{plainText(body)}</p>
           </li>
         ))}
       </ul>

@@ -165,6 +165,18 @@ it('開著程式跨日後，快速筆記記在新的一天', async () => {
   expect(rows()[0]).toBe('1/01> 700 就賣一半一般筆記')
 })
 
+it('快速筆記寫下的買進理由不顯示跳脫符號', async () => {
+  await open(TSMC)
+  const select = container.querySelector<HTMLSelectElement>('main select')
+  await act(async () => {
+    if (select) select.value = 'buy_reason'
+    select?.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await type('textarea', '> 700 就賣一半')
+  await submit('main form')
+  expect(cards()[2]).toContain('12/31> 700 就賣一半')
+})
+
 it('快速筆記儲存失敗時保留內容並說明原因', async () => {
   await open(TSMC)
   vi.spyOn(api, 'createNote').mockRejectedValue(new Error('磁碟空間不足'))
