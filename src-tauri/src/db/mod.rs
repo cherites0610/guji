@@ -8,6 +8,8 @@ mod check;
 #[allow(dead_code)]
 pub mod error;
 mod migrate;
+#[allow(dead_code)]
+pub mod notes;
 #[cfg(test)]
 mod schema_tests;
 #[allow(dead_code)]
@@ -19,6 +21,8 @@ pub mod test_dir;
 mod text_enum;
 #[allow(dead_code)]
 pub mod transactions;
+#[allow(dead_code)]
+pub mod watch;
 
 use std::fmt;
 use std::io;
