@@ -57,7 +57,7 @@ pub struct Quote {
 }
 
 /// `settings` 的鍵，值為 `MarketStatus` 陣列
-const STATUS_KEY: &str = "market_status";
+const STATUS_KEY: &str = "marketStatus";
 
 pub fn list_latest(conn: &Connection, security_ids: &[i64]) -> Result<Vec<LatestPrice>> {
     let mut statement = conn.prepare(

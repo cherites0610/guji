@@ -71,6 +71,7 @@ fn agent() -> Agent {
         .root_certs(RootCerts::PlatformVerifier)
         .build();
     Agent::config_builder()
+        .https_only(true)
         .timeout_global(Some(TIMEOUT))
         .tls_config(tls)
         .build()
@@ -82,7 +83,11 @@ fn get(agent: &Agent, url: &str) -> Result<Vec<u8>, String> {
         .get(url)
         .call()
         .and_then(|mut response| response.body_mut().read_to_vec())
-        .map_err(|e| e.to_string())
+        .map_err(|e| match e {
+            ureq::Error::StatusCode(code) => format!("伺服器回應錯誤（{code}）"),
+            ureq::Error::Timeout(_) => "連線逾時".into(),
+            e => format!("連線失敗（{e}）"),
+        })
 }
 
 #[cfg(test)]
