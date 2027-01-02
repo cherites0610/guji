@@ -4,9 +4,9 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags, backup::Backup};
+use rusqlite::backup::{Backup, StepResult};
+use rusqlite::{Connection, OpenFlags};
 
 // 任務 20 註冊指令之前，只有測試會用到
 #[allow(dead_code)]
@@ -23,6 +23,8 @@ pub enum BackupError {
     Sqlite(rusqlite::Error),
     /// 備份檔寫完後檢查不通過
     Damaged(String),
+    /// 其他程式正在使用檔案
+    Busy,
 }
 
 impl fmt::Display for BackupError {
@@ -31,6 +33,7 @@ impl fmt::Display for BackupError {
             Self::Io(e) => write!(f, "{e}"),
             Self::Sqlite(e) => write!(f, "{e}"),
             Self::Damaged(reason) => write!(f, "備份檔檢查不通過：{reason}"),
+            Self::Busy => write!(f, "檔案正在使用中，請稍後再試"),
         }
     }
 }
@@ -52,6 +55,15 @@ impl From<rusqlite::Error> for BackupError {
 /// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份。
 /// 已有內容相同的備份時只留新的這份，升級反覆失敗才不會把較舊的備份擠掉
 pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
+    create_auto_keeping(conn, dir, None)
+}
+
+/// `keep` 不會被刪除，用來保護正要還原的備份
+fn create_auto_keeping(
+    conn: &Connection,
+    dir: &Path,
+    keep: Option<&Path>,
+) -> Result<PathBuf, BackupError> {
     fs::create_dir_all(dir)?;
     // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
     let partial = dir.join("auto.partial");
@@ -59,14 +71,14 @@ pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError
         let same = find_same(dir, &partial)?;
         let target = unused_path(conn, dir)?;
         fs::rename(&partial, &target)?;
-        if let Some(old) = same {
+        if let Some(old) = same.filter(|old| !is_same_file(old, keep)) {
             let _ = fs::remove_file(old);
         }
         Ok(target)
     });
     match result {
         Ok(target) => {
-            prune(dir, &target);
+            prune(dir, &target, keep);
             Ok(target)
         }
         Err(e) => {
@@ -81,7 +93,9 @@ fn write_verified(conn: &Connection, path: &Path) -> Result<(), BackupError> {
         fs::remove_file(path)?;
     }
     let mut copy = Connection::open(path)?;
-    Backup::new(conn, &mut copy)?.run_to_completion(1000, Duration::ZERO, None)?;
+    copy_all(conn, &mut copy)?;
+    // 來源可能使用 WAL，改回單一檔案
+    copy.query_row("PRAGMA journal_mode = DELETE", [], |_| Ok(()))?;
     copy.close().map_err(|(_, e)| e)?;
 
     let copy = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -90,6 +104,14 @@ fn write_verified(conn: &Connection, path: &Path) -> Result<(), BackupError> {
         Ok(())
     } else {
         Err(BackupError::Damaged(report))
+    }
+}
+
+/// 一次複製完，鎖住時等到連線的逾時為止
+fn copy_all(from: &Connection, to: &mut Connection) -> Result<(), BackupError> {
+    match Backup::new(from, to)?.step(-1)? {
+        StepResult::Done => Ok(()),
+        _ => Err(BackupError::Busy),
     }
 }
 
@@ -122,16 +144,25 @@ fn auto_backups(dir: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 /// 刪不掉舊備份時不影響這次的結果，下次會再試
-fn prune(dir: &Path, newest: &Path) {
+fn prune(dir: &Path, newest: &Path, keep: Option<&Path>) {
     let Ok(mut old) = auto_backups(dir) else {
         return;
     };
     old.retain(|path| path != newest);
     old.sort();
     let extra = (old.len() + 1).saturating_sub(KEEP);
-    for path in &old[..extra] {
+    for path in old[..extra].iter().filter(|old| !is_same_file(old, keep)) {
         let _ = fs::remove_file(path);
     }
+}
+
+fn is_same_file(path: &Path, other: Option<&Path>) -> bool {
+    other.is_some_and(
+        |other| match (fs::canonicalize(path), fs::canonicalize(other)) {
+            (Ok(path), Ok(other)) => path == other,
+            _ => false,
+        },
+    )
 }
 
 fn is_auto(path: &Path) -> bool {

@@ -7,10 +7,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use rusqlite::backup::{Backup, StepResult};
 use rusqlite::{Connection, ErrorCode, OpenFlags};
 
-use super::{BackupError, create_auto, write_verified};
+use super::{BackupError, copy_all, create_auto_keeping, write_verified};
 use crate::db::migrate;
 
 /// 還原失敗，目前的資料都沒有變動
@@ -23,8 +22,6 @@ pub enum RestoreError {
     Damaged(String),
     /// 還原前的自動備份失敗
     AutoBackup(BackupError),
-    /// 其他程式正在使用目前的資料庫
-    Busy,
     Other(BackupError),
 }
 
@@ -35,7 +32,6 @@ impl fmt::Display for RestoreError {
             Self::TooNew => write!(f, "這份備份來自較新版本的股記，請先更新股記"),
             Self::Damaged(reason) => write!(f, "備份檔已損毀：{reason}"),
             Self::AutoBackup(e) => write!(f, "還原前無法備份目前的資料：{e}"),
-            Self::Busy => write!(f, "資料庫正在使用中，請稍後再試"),
             Self::Other(e) => write!(f, "{e}"),
         }?;
         write!(f, "。沒有還原，目前的資料沒有變動")
@@ -100,12 +96,11 @@ fn restore_with(
     // 先在複本上檢查與升級，全部通過才動到目前的資料
     let partial = backup_dir.join("restore.partial");
     let result = prepare(source, &partial, migrations).and_then(|copy| {
-        let saved = create_auto(conn, backup_dir).map_err(RestoreError::AutoBackup)?;
-        // 一次寫完，中途失敗時 SQLite 會整個復原
-        match Backup::new(&copy, conn)?.step(-1)? {
-            StepResult::Done => Ok(saved),
-            _ => Err(RestoreError::Busy),
-        }
+        let saved = create_auto_keeping(conn, backup_dir, Some(source))
+            .map_err(RestoreError::AutoBackup)?;
+        // 中途失敗時 SQLite 會整個復原
+        copy_all(&copy, conn)?;
+        Ok(saved)
     });
     let _ = fs::remove_file(&partial);
     result
@@ -159,6 +154,7 @@ fn table_names(conn: &Connection) -> rusqlite::Result<BTreeSet<String>> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::{KEEP, create_auto};
     use super::*;
     use crate::db::test_dir::TestDir;
 
@@ -320,9 +316,69 @@ mod tests {
         writing.execute("DELETE FROM settings", []).unwrap();
         conn.busy_timeout(std::time::Duration::ZERO).unwrap();
         let error = restore(&mut conn, &file, &auto_dir(&dir)).unwrap_err();
-        assert!(matches!(error, RestoreError::Busy), "{error:?}");
+        assert!(
+            matches!(error, RestoreError::Other(BackupError::Busy)),
+            "{error:?}"
+        );
         writing.rollback().unwrap();
         assert_eq!(dump(&conn), before);
+    }
+
+    #[test]
+    fn 還原失敗時保留作為來源的自動備份() {
+        let dir = TestDir::new();
+        let mut conn = sample(&dir);
+        let change = |conn: &Connection, n: i32| {
+            conn.execute("UPDATE notes SET body = ?1", [n]).unwrap();
+        };
+        let oldest = create_auto(&conn, &auto_dir(&dir)).unwrap();
+        for n in 1..KEEP as i32 {
+            change(&conn, n);
+            create_auto(&conn, &auto_dir(&dir)).unwrap();
+        }
+        change(&conn, 99);
+        let content = fs::read(&oldest).unwrap();
+        let other = Connection::open(dir.path().join("guji.db")).unwrap();
+        other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        conn.busy_timeout(std::time::Duration::ZERO).unwrap();
+        restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap_err();
+        assert_eq!(fs::read(&oldest).unwrap(), content);
+
+        // 來源與目前的資料相同時也不刪除
+        drop(other);
+        restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap();
+        restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap();
+        assert_eq!(fs::read(&oldest).unwrap(), content);
+    }
+
+    #[test]
+    fn 備份檔被其他程式鎖住時回報錯誤() {
+        let dir = TestDir::new();
+        let conn = sample(&dir);
+        let file = dir.path().join("備份.db");
+        create(&conn, &file).unwrap();
+        let other = Connection::open(&file).unwrap();
+        other.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        let locked = Connection::open(&file).unwrap();
+        locked.busy_timeout(std::time::Duration::ZERO).unwrap();
+        let error = create(&locked, &dir.path().join("複本.db")).unwrap_err();
+        assert!(matches!(error, BackupError::Busy), "{error:?}");
+    }
+
+    #[test]
+    fn 還原不改變資料庫的日誌模式() {
+        let dir = TestDir::new();
+        let mut conn = sample(&dir);
+        let file = dir.path().join("備份.db");
+        create(&conn, &file).unwrap();
+        let mode = |conn: &Connection, sql: &str| -> String {
+            conn.query_row(sql, [], |row| row.get(0)).unwrap()
+        };
+        let other = Connection::open(&file).unwrap();
+        assert_eq!(mode(&other, "PRAGMA journal_mode = WAL"), "wal");
+        drop(other);
+        restore(&mut conn, &file, &auto_dir(&dir)).unwrap();
+        assert_eq!(mode(&conn, "PRAGMA journal_mode"), "delete");
     }
 
     #[test]
