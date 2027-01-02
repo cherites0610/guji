@@ -14,7 +14,9 @@ export function plainText(markdown: string) {
   return markdown
     .replace(/^(#{1,6}|>) /gm, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!<>~|])/g, '$1')
+    // 清單內空白段落的記號，以及看起來像 HTML 代碼的文字
+    .replace(/&(nbsp|amp);/g, (_, name) => (name === 'amp' ? '&' : ''))
     .trim()
 }
 

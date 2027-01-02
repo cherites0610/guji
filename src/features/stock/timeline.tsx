@@ -70,8 +70,8 @@ function keyOf(item: TimelineItem) {
 }
 
 /** 傳入的項目已依日期排列 */
-function groupByYear(items: TimelineItem[]) {
-  const groups = new Map<string, TimelineItem[]>()
+export function groupByYear<T extends { date: IsoDate }>(items: T[]) {
+  const groups = new Map<string, T[]>()
   for (const item of items) {
     const year = item.date.slice(0, 4)
     const group = groups.get(year)
