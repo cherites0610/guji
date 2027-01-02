@@ -162,6 +162,27 @@ it('兩則都儲存失敗時，一則存好後再處理另一則', async () => {
   expect(first.session.getState().status).toBe('saved')
 })
 
+it('目前這則存好後，另一則仍失敗時回到那一則', async () => {
+  vi.mocked(api.updateNote).mockRejectedValue(new Error('資料庫忙碌'))
+  const first = await open(6)
+  first.session.change({ title: '第一則' })
+  const second = await open(8)
+  first.leave()
+  second.session.change({ title: '第二則' })
+  await first.session.leaving()
+  await wait()
+
+  window.location.hash = '#/notes/8'
+  const { updateNote } = createMockApi()
+  vi.mocked(api.updateNote).mockImplementation(async (id, input) => {
+    if (id === 6) throw new Error('資料庫忙碌')
+    return updateNote(id, input)
+  })
+  await second.session.flush()
+  await vi.waitFor(() => expect(window.location.hash).toBe('#/notes/6'))
+  expect(second.session.getState().status).toBe('saved')
+})
+
 it('關閉視窗前儲存失敗時丟出錯誤，視窗才不會關閉', async () => {
   const { session } = await open(8)
   vi.mocked(api.updateNote).mockRejectedValueOnce(new Error('磁碟空間不足'))

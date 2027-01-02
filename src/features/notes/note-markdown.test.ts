@@ -81,6 +81,13 @@ it('沒有文字的小標題不儲存', () => {
   expect(serializeNote(doc(p(t('內文')), h(br), h()))).toBe('內文')
 })
 
+it('引用與項目內沒有文字的小標題存成空白段落', () => {
+  const markdown = serializeNote(doc(quote(h(), p(t('內文')))))
+  const reopened = make(parseNote(markdown)).getJSON()
+  expect(reopened).toEqual(doc(quote(p(), p(t('內文')))))
+  expect(serializeNote(reopened)).toBe(markdown)
+})
+
 it('快速筆記的項目像待辦事項時，記號不會消失', () => {
   const text = '- [x] 看財報\n- [ ] 看營收\n\n> - [X] 引用'
   expect(parseNote(text)).toEqual(
