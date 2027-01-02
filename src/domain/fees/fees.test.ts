@@ -80,7 +80,7 @@ it('未滿 1,000 股才用零股最低手續費', () => {
 })
 
 it('手續費剛好為整數時不會少 1 元', () => {
-  expect(estimate({ price: '100', shares: 20_000 }, { feeDiscount: '0.28' }).fee).toBe('798')
+  expect(estimate({ price: '100', shares: 20_000 }, { feeDiscount: '0.7' }).fee).toBe('1995')
 })
 
 it('實收與應付金額', () => {
