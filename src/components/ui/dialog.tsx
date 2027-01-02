@@ -1,7 +1,10 @@
 import { X } from 'lucide-react'
 import { Dialog as Radix } from 'radix-ui'
-import { type ReactNode, useRef } from 'react'
+import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+
+/** 開啟對話框之前的焦點。從對話框直接開啟另一個時，沿用最初的位置 */
+let opener: Element | null = null
 
 interface DialogProps {
   title: string
@@ -16,7 +19,6 @@ interface DialogProps {
  * 點擊外側不會關閉，避免輸入到一半的內容不見
  */
 export function Dialog({ title, onClose, className, children }: DialogProps) {
-  const opener = useRef<Element>(null)
   return (
     <Radix.Root open onOpenChange={(open) => open || onClose()}>
       <Radix.Portal>
@@ -25,10 +27,16 @@ export function Dialog({ title, onClose, className, children }: DialogProps) {
             aria-describedby={undefined}
             // Radix 只會還原到自己的 Trigger，這裡從任何地方都能開啟，所以自行記住
             onOpenAutoFocus={() => {
-              opener.current = document.activeElement
+              // 前一個對話框已經移除，焦點落在 body
+              if (document.activeElement !== document.body) opener = document.activeElement
             }}
             onCloseAutoFocus={() => {
-              if (opener.current instanceof HTMLElement) opener.current.focus()
+              if (opener instanceof HTMLElement) opener.focus()
+            }}
+            // 裡面有展開的選單時，Esc 只收起選單；選字中的 Esc 則是取消選字
+            onEscapeKeyDown={(event) => {
+              const isExpanded = document.activeElement?.ariaExpanded === 'true'
+              if (isExpanded || event.isComposing) event.preventDefault()
             }}
             onInteractOutside={(event) => event.preventDefault()}
             className={cn(
