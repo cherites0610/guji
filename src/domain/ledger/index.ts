@@ -165,7 +165,7 @@ function apply<E extends LedgerEvent>(
 }
 
 /** 日期、同日順序、輸入順序，與 `Transaction.seq` 的規則相同 */
-function compareEvents(a: LedgerEvent, b: LedgerEvent) {
+export function compareEvents(a: LedgerEvent, b: LedgerEvent) {
   if (a.eventDate !== b.eventDate) return a.eventDate < b.eventDate ? -1 : 1
   return order(a.type) - order(b.type) || (a.id ?? Infinity) - (b.id ?? Infinity) || 0
 }
