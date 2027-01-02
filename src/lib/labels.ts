@@ -1,6 +1,12 @@
-import type { Market, NoteType, TransactionType } from '@/api'
+import type { Market, NoteType, SecurityType, TransactionType } from '@/api'
 
 export const marketLabels: Record<Market, string> = { TWSE: '上市', TPEX: '上櫃' }
+
+export const securityTypeLabels: Record<SecurityType, string> = {
+  stock: '股票',
+  etf: 'ETF',
+  bond_etf: '債券 ETF',
+}
 
 export const noteTypeLabels: Record<NoteType, string> = {
   general: '一般筆記',
