@@ -1,5 +1,5 @@
 import { type ReactNode, useMemo, useState } from 'react'
-import type { Note, Transaction, WatchEntry } from '@/api'
+import type { IsoDate, Note, Transaction, WatchEntry } from '@/api'
 import { ProfitLoss } from '@/components/profit-loss'
 import { Button } from '@/components/ui/button'
 import { FilterGroup } from '@/components/ui/filter-group'
@@ -8,6 +8,7 @@ import type { LedgerStep } from '@/domain/ledger'
 import { buildTimeline, compare, daysBetween, type TimelineItem } from '@/domain/portfolio'
 import { formatDecimal, formatMonthDay } from '@/lib/format'
 import { noteTypeLabels, transactionTypeLabels } from '@/lib/labels'
+import { cn } from '@/lib/utils'
 import { navigate } from '@/router'
 import { plainText, summarizeNote } from './note-text'
 import { formatNearDate, type Stock } from './stock-data'
@@ -82,13 +83,31 @@ function groupByYear(items: TimelineItem[]) {
 
 function Row({ item }: { item: TimelineItem }) {
   return (
+    <DatedRow date={item.date} label={formatMonthDay(item.date)}>
+      <Content item={item} />
+    </DatedRow>
+  )
+}
+
+/** 日期在左、內容在右的一列 */
+export function DatedRow({
+  date,
+  label,
+  isWide = false,
+  children,
+}: {
+  date: IsoDate
+  label: string
+  /** 清單中有日期帶年份時，每一列都留寬一點才會對齊 */
+  isWide?: boolean
+  children: ReactNode
+}) {
+  return (
     <li className="relative flex items-baseline gap-2 py-3.5">
-      <time dateTime={item.date} className="w-11 shrink-0 text-muted">
-        {formatMonthDay(item.date)}
+      <time dateTime={date} className={cn('shrink-0 text-muted', isWide ? 'min-w-23' : 'min-w-11')}>
+        {label}
       </time>
-      <div className="min-w-0 flex-1">
-        <Content item={item} />
-      </div>
+      <div className="min-w-0 flex-1">{children}</div>
     </li>
   )
 }
@@ -128,9 +147,15 @@ function RowButton({
   )
 }
 
-function NoteContent({ note }: { note: Note }) {
+/** `stockName` 用於混合多檔股票的清單 */
+export function NoteContent({ note, stockName }: { note: Note; stockName?: string }) {
   const open = () => navigate({ page: 'note', noteId: note.id })
-  const type = <span className="shrink-0 text-label text-muted">{noteTypeLabels[note.type]}</span>
+  const type = (
+    <span className="shrink-0 text-label text-muted">
+      {stockName && `${stockName}，`}
+      {noteTypeLabels[note.type]}
+    </span>
+  )
   const body = <p className="text-note whitespace-pre-wrap">{summarizeNote(note.body)}</p>
   return (
     <>
