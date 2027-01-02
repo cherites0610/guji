@@ -63,7 +63,7 @@ export class LedgerError extends Error {
 
 /**
  * 依帳戶與股票分組，從頭重播所有交易，規則見 docs/database.md。
- * 傳入的順序不影響結果；賣超或期初庫存不是第一筆時丟出 LedgerError
+ * 傳入的順序不影響結果；賣超等不合理的交易丟出 LedgerError
  */
 export function replay<E extends LedgerEvent>(events: E[]): Ledger<E>[] {
   const groups = new Map<string, E[]>()
@@ -111,6 +111,10 @@ function apply<E extends LedgerEvent>(
   event: E,
   before: Pick<Ledger, 'shares' | 'cost'>,
 ): LedgerStep<E> {
+  if (before.shares === 0 && (event.type === 'split' || event.type === 'stock_dividend')) {
+    const action = event.type === 'split' ? '分割' : '配股'
+    throw new LedgerError(`${formatDate(event.eventDate)} ${action}時沒有庫存`, event)
+  }
   const shares = before.shares + event.sharesDelta
   if (shares < 0) {
     const action = event.type === 'sell' ? '賣出' : '減少'

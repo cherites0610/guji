@@ -274,6 +274,18 @@ describe('順序與檢查', () => {
     })
   })
 
+  it.each([
+    ['split', '分割'],
+    ['stock_dividend', '配股'],
+  ] as const)('刪除買進後，%s 不會憑空產生股數', (type, action) => {
+    const { buy, event } = book()
+    const added = event(type, 300, 0, { eventDate: '2026-02-05' })
+    expect(replayOne([buy(100, 5000, 20), added]).shares).toBe(400)
+    const error = failure([added])
+    expect(error.event).toBe(added)
+    expect(error.message).toBe(`2026/2/05 ${action}時沒有庫存`)
+  })
+
   it('G16 同一天的公司行動排在買賣前面', () => {
     const { opening, sell, event } = book()
     const ledger = replayOne([
