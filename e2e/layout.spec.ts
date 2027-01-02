@@ -22,6 +22,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (const [name, hash, title] of [
       ['overview', '', '總覽'],
       ['stock', '#/stocks/1', '台積電 2330'],
+      ['stock-watching', '#/stocks/4', '聯發科 2454'],
+      ['stock-closed', '#/stocks/6', '長榮 2603'],
       ['notes', '#/notes', '所有筆記'],
       ['note-new', '#/notes/new', '寫筆記'],
       ['settings', '#/settings', '設定'],
@@ -64,6 +66,24 @@ test('從總覽開啟與關閉新增交易', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(opener).toBeFocused()
+})
+
+test('最小視窗的個股頁不會超出寬度', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 600 })
+  await page.goto('/#/stocks/1')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('台積電 2330')
+  const overflowing = await page.evaluate(() =>
+    // sr-only 的文字本來就會裁切
+    [...document.querySelectorAll('main, main :not(.sr-only), aside, aside :not(.sr-only)')]
+      .filter((element) => element.scrollWidth > element.clientWidth + 1)
+      .filter((element) => getComputedStyle(element).display !== 'inline')
+      .map((element) => element.outerHTML.slice(0, 120)),
+  )
+  expect(overflowing).toEqual([])
+  await shot(page, 'stock-minimum')
+  await page.getByRole('button', { name: '修改收盤價' }).click()
+  await expect(page.getByRole('dialog', { name: '台積電的收盤價' })).toBeVisible()
+  await shot(page, 'stock-price')
 })
 
 test('最小視窗不會超出寬度，過長的對話框可以捲動', async ({ page }) => {

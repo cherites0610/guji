@@ -1,9 +1,11 @@
-import { api, type Security } from '@/api'
+import { ProfitLoss } from '@/components/profit-loss'
 import { SidebarGroup, SidebarStock } from '@/components/sidebar'
+import type { StockStatus } from '@/domain/portfolio'
+import { formatPercent } from '@/lib/format'
 import { useApi } from '@/lib/use-api'
+import { loadStocks, targetDistance } from './stock-data'
 
-type Status = '持有中' | '觀察中' | '已出清' | '其他'
-const statuses: Status[] = ['持有中', '觀察中', '已出清', '其他']
+const statuses: StockStatus[] = ['持有中', '觀察中', '已出清', '其他']
 
 /** 左側的股票清單。`activeId` 為目前開啟的股票 */
 export function StockList({ activeId }: { activeId: number | null }) {
@@ -16,16 +18,17 @@ export function StockList({ activeId }: { activeId: number | null }) {
     )
   }
   return statuses.map((status) => {
-    const stocks = data?.filter((stock) => stock.status === status) ?? []
+    const stocks = data?.filter((stock) => stock.summary.status === status) ?? []
     return (
       <SidebarGroup key={status} title={status} count={stocks.length}>
-        {stocks.map(({ security }) => (
+        {stocks.map((stock) => (
           <SidebarStock
-            key={security.id}
-            securityId={security.id}
-            name={security.name}
-            symbol={security.symbol}
-            active={security.id === activeId}
+            key={stock.security.id}
+            securityId={stock.security.id}
+            name={stock.security.name}
+            symbol={stock.security.symbol}
+            active={stock.security.id === activeId}
+            detail={<Detail {...stock} />}
           />
         ))}
       </SidebarGroup>
@@ -33,18 +36,14 @@ export function StockList({ activeId }: { activeId: number | null }) {
   })
 }
 
-// 任務 13 改用 src/domain/portfolio 的狀態，並補上報酬率與距離目標價
-async function loadStocks() {
-  const [securities, transactions, watchEntries] = await Promise.all([
-    api.listMySecurities(),
-    api.listTransactions(),
-    api.listWatchEntries(),
-  ])
-  function statusOf({ id }: Security): Status {
-    const history = transactions.filter((item) => item.securityId === id)
-    if (history.reduce((sum, item) => sum + item.sharesDelta, 0) > 0) return '持有中'
-    if (watchEntries.some((item) => item.securityId === id && !item.endedDate)) return '觀察中'
-    return history.length > 0 ? '已出清' : '其他'
+function Detail({ summary, price, watch }: Awaited<ReturnType<typeof loadStocks>>[number]) {
+  if (summary.status === '持有中') {
+    if (!price) return '無收盤價'
+    return summary.unrealizedRatio && <ProfitLoss percent value={summary.unrealizedRatio} />
   }
-  return securities.map((security) => ({ security, status: statusOf(security) }))
+  if (summary.status !== '觀察中') return null
+  const distance = targetDistance(price, watch)
+  if (!distance) return null
+  if (distance.reached) return '已到價'
+  return `距目標 ${formatPercent(distance.ratio.abs(), { digits: 1 })}`
 }
