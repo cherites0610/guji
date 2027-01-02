@@ -14,10 +14,10 @@ interface HoldingsProps {
 export function Holdings({ stocks, priceDate }: HoldingsProps) {
   if (stocks.length === 0) return null
   return (
-    <section className="mt-7">
-      <h2 className="font-bold">持股</h2>
+    <section className="-mx-1 mt-7">
+      <h2 className="px-1 font-bold">持股</h2>
       {/* 金額很大時才會捲動；留白讓焦點框不被裁切 */}
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="overflow-x-auto px-1">
         <table className="mt-1 w-full text-right">
           <thead className="text-label text-muted">
             <tr className="border-b border-line">
