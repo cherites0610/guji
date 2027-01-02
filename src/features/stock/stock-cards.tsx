@@ -187,11 +187,7 @@ function TargetCard({ stock: { price }, watch }: WatchProps) {
             {distance.reached ? '已到價' : formatPercent(distance.ratio.abs(), { digits: 1 })}
           </p>
           <p className="text-muted">
-            {distance.reached
-              ? `目標價 ${formatDecimal(targetPrice)}`
-              : `再${distance.amount.isNegative() ? '跌' : '漲'} ${formatDecimal(
-                  distance.amount.abs(),
-                )} 就到 ${formatDecimal(targetPrice)}`}
+            {describeTarget(distance, watch)}
           </p>
         </div>
       ) : (
@@ -209,6 +205,18 @@ function TargetCard({ stock: { price }, watch }: WatchProps) {
       />
     </Card>
   )
+}
+
+function describeTarget(
+  { amount, reached }: NonNullable<ReturnType<typeof targetDistance>>,
+  { priceAtAdd, targetPrice }: WatchEntry,
+) {
+  const target = formatDecimal(targetPrice ?? '0')
+  if (reached) return `目標價 ${target}`
+  const difference = formatDecimal(amount.abs())
+  // 不知道加入時的股價，就無法得知在等上漲或下跌
+  if (!priceAtAdd) return `目標價 ${target}，相差 ${difference}`
+  return `再${amount.isNegative() ? '跌' : '漲'} ${difference} 就到 ${target}`
 }
 
 function ReviewCard({ stock: { today }, watch }: WatchProps) {
@@ -240,7 +248,9 @@ function AfterSaleCard({ stock: { summary, price } }: { stock: Stock }) {
   const last = summary.periods.at(-1)?.steps.at(-1)?.event
   // 因減資等原因出清時沒有賣出價
   if (!last?.price) return null
-  const change = price && compare(last.price, price.close).ratio
+  // 賣出當天的收盤價還沒更新時，不拿賣出前的價格比較
+  const isNewer = price && price.date >= last.eventDate
+  const change = isNewer && compare(last.price, price.close).ratio
   return (
     <Card title="賣出之後">
       <SummaryList

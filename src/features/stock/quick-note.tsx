@@ -1,13 +1,14 @@
 import { ChevronDown } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
-import { api, type IsoDate, type NoteType, type Security, toApiError } from '@/api'
+import { api, type NoteType, type Security, toApiError } from '@/api'
 import { Button } from '@/components/ui/button'
 import { noteTypeLabels } from '@/lib/labels'
 import { refreshData } from '@/lib/use-api'
+import { toMarkdown } from './note-text'
 
 const types = Object.entries(noteTypeLabels) as [NoteType, string][]
 
-export function QuickNote({ security, today }: { security: Security; today: IsoDate }) {
+export function QuickNote({ security }: { security: Security }) {
   const [body, setBody] = useState('')
   const [type, setType] = useState<NoteType>('general')
   const [error, setError] = useState<string | null>(null)
@@ -18,12 +19,14 @@ export function QuickNote({ security, today }: { security: Security; today: IsoD
     setIsSaving(true)
     setError(null)
     try {
+      // 開著程式跨日時，畫面上的日期可能還是昨天
+      const { today } = await api.getAppInfo()
       await api.createNote({
         securityId: security.id,
         transactionId: null,
         type,
         title: '',
-        body: body.trim(),
+        body: toMarkdown(body),
         noteDate: today,
         tags: [],
       })

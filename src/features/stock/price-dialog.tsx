@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { api, type ApiError, toApiError } from '@/api'
+import { api, type ApiError, toApiError, validationError } from '@/api'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/field'
@@ -21,6 +21,10 @@ export function PriceDialog({ stock: { security, price, today }, onClose }: Pric
     event.preventDefault()
     setIsSaving(true)
     try {
+      // 未來的價格會一直被當成最新收盤價。開著程式跨日時 `today` 會過期，因此重新讀取
+      if (date > (await api.getAppInfo()).today) {
+        throw validationError('invalid', '不可晚於今天', 'date')
+      }
       const input = { securityId: security.id, date, close: close.replaceAll(',', '').trim() }
       await api.setManualPrice(input)
       refreshData()

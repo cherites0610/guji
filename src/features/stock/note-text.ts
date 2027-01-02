@@ -16,3 +16,8 @@ function plainText(markdown: string) {
     .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1')
     .trim()
 }
+
+/** 純文字輸入轉成筆記內容；行首的 `>` 是大於而不是引用 */
+export function toMarkdown(text: string): string {
+  return text.trim().replace(/^>/gm, '\\>')
+}

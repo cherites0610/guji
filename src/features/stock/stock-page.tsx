@@ -19,7 +19,7 @@ export function StockPage({ securityId }: { securityId: number }) {
         </p>
       )}
       <StockHeader stock={stock} />
-      <QuickNote security={stock.security} today={stock.today} />
+      <QuickNote security={stock.security} />
       <Timeline stock={stock} />
     </Page>
   )

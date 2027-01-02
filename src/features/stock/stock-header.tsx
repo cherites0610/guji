@@ -55,8 +55,8 @@ function DailyChange({ from, to }: { from: string; to: string }) {
   const isDown = amount.lessThan(0)
   return (
     <span className={cn(isUp && 'text-gain', isDown && 'text-loss')}>
-      {isUp && <span aria-label="上漲">▲</span>}
-      {isDown && <span aria-label="下跌">▼</span>}
+      <span aria-hidden>{isUp ? '▲' : isDown && '▼'}</span>
+      <span className="sr-only">{isUp ? '上漲' : isDown && '下跌'}</span>
       {formatDecimal(amount.abs())}
       {ratio && `（${formatPercent(ratio.abs())}）`}
     </span>

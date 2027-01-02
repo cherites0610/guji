@@ -82,7 +82,7 @@ function groupByYear(items: TimelineItem[]) {
 
 function Row({ item }: { item: TimelineItem }) {
   return (
-    <li className="relative flex gap-2 py-3.5">
+    <li className="relative flex items-baseline gap-2 py-3.5">
       <time dateTime={item.date} className="w-11 shrink-0 text-muted">
         {formatMonthDay(item.date)}
       </time>
@@ -121,7 +121,7 @@ function RowButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="text-left font-bold after:absolute after:inset-0"
+      className={children ? 'text-left font-bold after:absolute after:inset-0' : 'absolute inset-0'}
     >
       {children}
     </button>

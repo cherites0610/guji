@@ -63,7 +63,7 @@ const submit = (selector: string) =>
 it('持有中：損益、理由與觀察和草圖一致', async () => {
   await open(TSMC)
   expect(header()).toBe(
-    '台積電 2330上市，持有中，第一次買進至今 266 天648▲6（0.93%）2026/12/31 收盤，證交所 修改',
+    '台積電 2330上市，持有中，第一次買進至今 266 天648▲上漲6（0.93%）2026/12/31 收盤，證交所 修改',
   )
   expect(cards()).toEqual([
     '未實現損益+52,002+11.15%庫存800 股均價583.00成本466,398市值518,400',
@@ -76,7 +76,7 @@ it('持有中：損益、理由與觀察和草圖一致', async () => {
 
 it('觀察中：距離目標價、檢視日與原因', async () => {
   await open(MEDIATEK)
-  expect(header()).toContain('上市，觀察中，已觀察 87 天1,200▼15（1.23%）')
+  expect(header()).toContain('上市，觀察中，已觀察 87 天1,200▼下跌15（1.23%）')
   expect(cards()).toEqual([
     '距離目標價4.2%再跌 50 就到 1,150加入時1,285加入至今−6.61%',
     '下次檢視編輯1/05還有 5 天',
@@ -90,7 +90,7 @@ it('觀察中：距離目標價、檢視日與原因', async () => {
 
 it('已出清：已實現損益與賣出之後，可重新加入觀察', async () => {
   await open(EVERGREEN)
-  expect(header()).toContain('上市，已出清，持有 125 天218▲1（0.46%）')
+  expect(header()).toContain('上市，已出清，持有 125 天218▲上漲1（0.46%）')
   expect(cards()).toEqual([
     '已實現損益+8,460+3.97%累計股利0含息總損益+8,460',
     '賣出之後賣出價222.5目前收盤218賣出至今−2.02%',
@@ -156,6 +156,15 @@ it('快速筆記儲存後立即出現在時間軸', async () => {
   expect(container.querySelector('textarea')?.value).toBe('')
 })
 
+it('開著程式跨日後，快速筆記記在新的一天', async () => {
+  await open(TSMC)
+  const info = await api.getAppInfo()
+  vi.spyOn(api, 'getAppInfo').mockResolvedValue({ ...info, today: '2027-01-01' })
+  await type('textarea', '> 700 就賣一半')
+  await submit('main form')
+  expect(rows()[0]).toBe('1/01> 700 就賣一半一般筆記')
+})
+
 it('快速筆記儲存失敗時保留內容並說明原因', async () => {
   await open(TSMC)
   vi.spyOn(api, 'createNote').mockRejectedValue(new Error('磁碟空間不足'))
@@ -174,11 +183,28 @@ it('修改收盤價後標示為手動輸入，損益跟著更新', async () => {
   await type('[role=dialog] input[inputmode=decimal]', '1,000')
   await submit('[role=dialog] form')
   expect(document.querySelector('[role=dialog]')).toBeNull()
-  expect(header()).toContain('1,000▲358（55.76%）2026/12/31 收盤，手動輸入 修改')
+  expect(header()).toContain('1,000▲上漲358（55.76%）2026/12/31 收盤，手動輸入 修改')
   expect(cards()[0]).toContain('市值800,000')
   expect(container.querySelector('nav a[aria-current=page]')?.textContent).toBe(
     '台積電2330+71.53%',
   )
+})
+
+it('不接受未來的收盤價', async () => {
+  await open(TSMC)
+  await click('修改收盤價')
+  await type('[role=dialog] input[type=date]', '2027-01-01')
+  await submit('[role=dialog] form')
+  expect(document.querySelector('[role=dialog] [role=alert]')?.textContent).toBe('不可晚於今天')
+  expect(header()).toContain('2026/12/31 收盤，證交所')
+})
+
+it('賣出後還沒有新的收盤價時不計算賣出至今', async () => {
+  const [price] = await api.listLatestPrices([EVERGREEN])
+  if (!price) throw new Error('沒有假資料')
+  vi.spyOn(api, 'listLatestPrices').mockResolvedValue([{ ...price, date: '2026-07-14' }])
+  await open(EVERGREEN)
+  expect(cards()[1]).toBe('賣出之後賣出價222.5目前收盤218賣出至今—')
 })
 
 it('沒有收盤價時不當成 0', async () => {
@@ -213,6 +239,12 @@ it('沒有設定目標價、股價與檢視日的觀察', async () => {
     '距離目標價沒有設定目標價。加入時未記錄加入至今—',
     '下次檢視編輯沒有設定檢視日。',
   ])
+})
+
+it('不知道加入時股價時不判斷漲跌方向', async () => {
+  await mockWatch({ priceAtAdd: null })
+  await open(MEDIATEK)
+  expect(cards()[0]).toContain('目標價 1,150，相差 50')
 })
 
 it('其他交易類型的說明', async () => {
