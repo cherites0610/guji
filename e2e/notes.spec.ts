@@ -2,6 +2,9 @@ import { expect, type Page, test } from '@playwright/test'
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/${name}.png` })
 const bodyOf = (page: Page) => page.getByRole('textbox', { name: '內文' })
+/** 內文的 HTML，不含編輯器為了方便輸入而留的最後一個空白段落 */
+const htmlOf = async (page: Page) =>
+  (await bodyOf(page).innerHTML()).replace(/<p><br class="ProseMirror-trailingBreak"><\/p>$/, '')
 const tool = (page: Page, name: string) =>
   page.getByRole('toolbar', { name: '排版' }).getByRole('button', { name })
 
@@ -89,13 +92,13 @@ test('五種格式可以套用與取消，重新開啟後不變', async ({ page 
   await type('- 結尾')
   await shot(page, 'note-formats')
 
-  const html = await bodyOf(page).innerHTML()
+  const html = await htmlOf(page)
   expect(html).toBe(
     '<h2>重點</h2><p>但<strong>預期拉高了。</strong>先不動</p><ul><li><p>甲</p></li></ul>' +
       '<ol><li><p>乙</p></li></ol><blockquote><p>丙</p></blockquote><p>- 結尾</p>',
   )
   await reopen(page, '格式')
-  expect(await bodyOf(page).innerHTML()).toBe(html)
+  expect(await htmlOf(page)).toBe(html)
 })
 
 test('貼上網頁內容時只保留支援的格式', async ({ page }) => {

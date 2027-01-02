@@ -56,14 +56,13 @@ function blankNote(today: IsoDate): NoteInput {
 
 function Loaded({ isNew, data: latest }: { isNew: boolean; data: NoteData }) {
   // 其他資料更新時會重新讀取，正在編輯的筆記不換掉
-  const [data] = useState(latest)
-  const { session } = data
+  const [session] = useState(latest.session)
   const state = useSyncExternalStore(session.subscribe, session.getState)
   useEffect(() => session.enter(), [session])
   const editor = useNoteEditor(state.draft.body, (body) => session.change({ body }))
 
   return (
-    <Page aside={<NoteFields data={data} state={state} />}>
+    <Page aside={<NoteFields data={{ ...latest, session }} state={state} />}>
       <div className="sticky top-0 z-10 flex justify-between gap-4 bg-page pb-3 text-label text-muted">
         <a href={toHref({ page: 'notes' })} className="underline underline-offset-4 hover:text-ink">
           所有筆記

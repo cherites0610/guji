@@ -77,6 +77,17 @@ it('粗體結尾的空白會移到粗體外，文字不變', () => {
   expect(serializeNote(doc(p(t('重點 ', true), t('其他'))))).toBe('**重點** 其他')
 })
 
+it('沒有文字的小標題不儲存', () => {
+  expect(serializeNote(doc(p(t('內文')), h(br), h()))).toBe('內文')
+})
+
+it('快速筆記的項目像待辦事項時，記號不會消失', () => {
+  const text = '- [x] 看財報\n- [ ] 看營收\n\n> - [X] 引用'
+  expect(parseNote(text)).toEqual(
+    doc(ul(li(p(t('[x] 看財報'))), li(p(t('[ ] 看營收')))), quote(ul(li(p(t('[X] 引用')))))),
+  )
+})
+
 it('空白筆記可以直接套用格式', () => {
   const editor = make(parseNote(''))
   editor.commands.toggleHeading({ level: 2 })

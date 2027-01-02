@@ -159,7 +159,12 @@ function RemoveNote({ session }: { session: NoteSession }) {
         刪除這則筆記
       </Button>
       {isOpen && (
-        <Dialog title="刪除筆記" onClose={() => setIsOpen(false)} className="max-w-105">
+        <Dialog
+          title="刪除筆記"
+          // 刪除中不能離開，否則刪除後會從別的頁面跳回清單
+          onClose={() => isRemoving || setIsOpen(false)}
+          className="max-w-105"
+        >
           <p>刪除後無法復原。</p>
           {error && (
             <p role="alert" className="mt-3 font-medium">
@@ -167,7 +172,11 @@ function RemoveNote({ session }: { session: NoteSession }) {
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={isRemoving}
+              onClick={() => setIsOpen(false)}
+            >
               取消
             </Button>
             <Button disabled={isRemoving} onClick={remove}>

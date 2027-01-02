@@ -57,12 +57,13 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
     editor,
     selector: ({ editor: current }) => ({
       heading: current.isActive('heading'),
-      // 項目與編號裡不能放小標題
+      // 項目與編號裡不能放小標題與引用
       canHeading: current.can().toggleHeading({ level: 2 }),
       bold: current.isActive('bold'),
       bullet: current.isActive('bulletList'),
       ordered: current.isActive('orderedList'),
       quote: current.isActive('blockquote'),
+      canQuote: current.can().toggleBlockquote(),
     }),
   })
   const chain = () => editor.chain().focus()
@@ -90,7 +91,11 @@ export function NoteToolbar({ editor }: { editor: Editor }) {
         <ListOrdered aria-hidden className="size-4" />
         編號
       </Tool>
-      <Tool isActive={active.quote} onClick={() => chain().toggleBlockquote().run()}>
+      <Tool
+        isActive={active.quote}
+        isDisabled={!active.canQuote}
+        onClick={() => chain().toggleBlockquote().run()}
+      >
         引用
       </Tool>
     </Toolbar.Root>

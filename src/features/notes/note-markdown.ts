@@ -52,9 +52,11 @@ const NoteHeading = Heading.extend({
   // 從網頁貼上的各級標題都當成小標題
   parseHTML: () => [1, 2, 3, 4, 5, 6].map((level) => ({ tag: `h${level}`, attrs: { level: 2 } })),
   renderMarkdown(node, helpers, context) {
-    const text = this.parent?.(node, helpers, context) ?? ''
-    // 標題只能有一行；結尾的 # 會被當成標題記號而消失
-    return text.replace(/\s*\n\s*/g, ' ').replace(/(#+)(\s*)$/, '\\$1$2')
+    // 標題只能有一行
+    const text = (this.parent?.(node, helpers, context) ?? '').replace(/\s*\n\s*/g, ' ')
+    if (/^## *$/.test(text)) return ''
+    // 結尾的 # 會被當成標題記號而消失
+    return text.replace(/(#+)(\s*)$/, '\\$1$2')
   },
 }).configure({ levels: [2] })
 
@@ -111,8 +113,9 @@ function restoreEmptyParagraphs(node: JSONContent): JSONContent {
   return node.content ? { ...node, content: node.content.map(restoreEmptyParagraphs) } : node
 }
 
-const isEmptyParagraph = ({ type, content = [] }: JSONContent) =>
-  type === 'paragraph' && content.length === 0
+const isEmptyBlock = ({ type, content = [] }: JSONContent) =>
+  (type === 'paragraph' && content.length === 0) ||
+  (type === 'heading' && !content.some((child) => child.text?.trim()))
 
 /** 套件會跳脫所有可能的符號；關掉的語法不必跳脫，搜尋原文才找得到 */
 function unescapeUnused(markdown: string) {
@@ -129,9 +132,13 @@ function unescapeUnused(markdown: string) {
     .replace(/&amp;(?!#?\w+;)/g, '&')
 }
 
+/** 項目開頭的 [ ] 與 [x] 會被當成待辦事項而消失，讀取前加上跳脫 */
+const taskItem = /^([\s>]*(?:(?:[-*+]|\d+[.)])[ \t]+)+)(?=\[[ xX]\])/gm
+
 /** 筆記內容轉成編輯器的格式 */
 export function parseNote(markdown: string) {
-  const content = restoreEmptyParagraphs(manager.parse(markdown))
+  const text = markdown.replace(taskItem, '$1\\')
+  const content = restoreEmptyParagraphs(manager.parse(text))
   // 沒有段落時游標會變成全選，排版按鈕無法反映目前的格式
   return content.content?.length ? content : { ...content, content: [{ type: 'paragraph' }] }
 }
@@ -139,7 +146,7 @@ export function parseNote(markdown: string) {
 /** 編輯器的內容轉成要儲存的 Markdown */
 export function serializeNote(content: JSONContent) {
   const blocks = content.content ?? []
-  // 最後的空白段落是編輯器為了方便輸入而留的
-  const last = blocks.findLastIndex((block) => !isEmptyParagraph(block))
+  // 最後的空白段落是編輯器為了方便輸入而留的；沒有文字的小標題也不存
+  const last = blocks.findLastIndex((block) => !isEmptyBlock(block))
   return unescapeUnused(manager.serialize({ ...content, content: blocks.slice(0, last + 1) }))
 }

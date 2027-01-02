@@ -98,6 +98,7 @@ function createSession(noteId: number | null, initial: NoteInput) {
         update({ id: note.id })
       }
       update({ status: 'saved', error: null })
+      retryOthers()
     } catch (cause) {
       update({ status: 'failed', error: toApiError(cause) })
       throw state.error
@@ -125,6 +126,11 @@ function createSession(noteId: number | null, initial: NoteInput) {
     if (hasSaved) refreshData()
   }
 
+  /** 接連儲存失敗時只能顯示其中一則，處理完再輪到其他則 */
+  function retryOthers() {
+    for (const other of sessions) if (other !== session) other.retry()
+  }
+
   const session = {
     getState: () => state,
     subscribe(listener: () => void) {
@@ -146,10 +152,15 @@ function createSession(noteId: number | null, initial: NoteInput) {
       }
     },
     leaving: () => leaving,
+    /** 已離開但儲存失敗時再試一次，仍失敗就回到這則筆記 */
+    retry() {
+      if (!isOpen && state.status === 'failed') leaving = leave()
+    },
     /** 放棄還沒儲存的修改 */
     discard() {
       update({ draft: saved })
       close()
+      retryOthers()
     },
     /** 刪除筆記。失敗時丟出錯誤，可繼續編輯 */
     async remove() {
