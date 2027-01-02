@@ -41,7 +41,9 @@ export function WatchForm({ data, onEnd }: WatchFormProps) {
   const suggested = suggestPrice(latest.data, values.addedDate)
   const isAutomatic = values.priceAtAdd === null
   const priceAtAdd = values.priceAtAdd ?? suggested?.close ?? ''
-  const isLoadingPrice = isAutomatic && !latest.data && latest.data !== null && !latest.error
+  const isLoadingPrice = isAutomatic && latest.data === undefined && !latest.error
+  const fallbackHint = latest.error ? '讀不到收盤價，可以自己填' : '沒有這天的收盤價，可以自己填'
+  const priceHint = suggested ? `${formatDate(suggested.date)} 收盤價` : fallbackHint
 
   function update(changes: Partial<typeof values>) {
     setValues((previous) => ({ ...previous, ...changes }))
@@ -56,6 +58,8 @@ export function WatchForm({ data, onEnd }: WatchFormProps) {
     try {
       if (!security) throw validationError('invalid', '請選擇股票', 'securityId')
       const { addedDate, nextReviewDate, reason } = values
+      checkYear(addedDate, 'addedDate')
+      checkYear(nextReviewDate, 'nextReviewDate')
       // 開著程式跨日時開啟時的日期會過期，因此重新讀取
       if (addedDate > (await api.getAppInfo()).today) {
         throw validationError('invalid', '不可晚於今天', 'addedDate')
@@ -105,7 +109,8 @@ export function WatchForm({ data, onEnd }: WatchFormProps) {
             error={errorOf('securityId')}
             onChange={(next) => {
               setSecurity(next)
-              setError(null)
+              // 填好的股價屬於前一檔股票
+              update({ priceAtAdd: null })
             }}
           />
         )}
@@ -120,7 +125,7 @@ export function WatchForm({ data, onEnd }: WatchFormProps) {
           </Field>
           <Field
             label="加入時股價"
-            hint={isAutomatic && security && !isLoadingPrice && describePrice(suggested)}
+            hint={isAutomatic && security && !isLoadingPrice && priceHint}
             error={errorOf('priceAtAdd')}
           >
             <Input
@@ -179,8 +184,10 @@ function suggestPrice(price: LatestPrice | null | undefined, addedDate: string) 
   return price && price.date <= addedDate ? price : null
 }
 
-const describePrice = (price: LatestPrice | null) =>
-  price ? `${formatDate(price.date)} 收盤價` : '沒有這天的收盤價，可以自己填'
+/** 年份只輸入後兩碼時會變成西元 26 年 */
+function checkYear(date: string, field: string) {
+  if (date && date < '1900') throw validationError('invalid', '日期不正確', field)
+}
 
 function toPrice(text: string, field: string) {
   if (text.trim() === '') return null

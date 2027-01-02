@@ -134,7 +134,9 @@ it('沒有指定股票時先選擇，換股票後收盤價跟著換', async () =
     await pick(symbol)
     expect(input('加入時股價').value).toBe((await api.listLatestPrices([id]))[0]?.close)
   }
+  await type('加入時股價', '50')
   await pick('2454')
+  expect(input('加入時股價').value).not.toBe('50')
   await save()
   expect(alerts()).toEqual(['這檔股票已在觀察中'])
 })
@@ -144,7 +146,14 @@ it('內容不正確時標示欄位', async () => {
   await type('加入日', '2027-01-01')
   await save()
   expect(alerts()).toEqual(['不可晚於今天'])
+  await type('加入日', '0026-12-31')
+  await save()
+  expect(alerts()).toEqual(['日期不正確'])
   await type('加入日', '2026-12-31')
+  await type('下次檢視日', '0027-01-31')
+  await save()
+  expect(alerts()).toEqual(['日期不正確'])
+  await type('下次檢視日', '')
   await type('目標價', '很低')
   await save()
   expect(alerts()).toEqual(['請輸入數字'])
@@ -179,6 +188,9 @@ it('結束後可以重新加入，原本的紀錄留著', async () => {
   const end = () => act(async () => input('結束日').form?.requestSubmit())
   await end()
   expect(alerts()).toEqual(['不可早於加入日'])
+  await type('結束日', '2027-01-01')
+  await end()
+  expect(alerts()).toEqual(['不可晚於今天'])
   await type('結束日', '2026-12-20')
   await end()
   expect(dialog()).toBeNull()
@@ -216,6 +228,40 @@ it('儲存失敗時保留內容，可以再試一次', async () => {
   expect(input('觀察原因').value).toBe('等回檔')
   await save()
   expect(await api.listWatchEntries(UMC)).toHaveLength(1)
+})
+
+it('開著對話框跨日時，以儲存當下的今天為準', async () => {
+  await open({ securityId: UMC })
+  const info = await api.getAppInfo()
+  vi.mocked(api.getAppInfo).mockResolvedValue({ ...info, today: '2027-01-01' })
+  await type('加入日', '2027-01-01')
+  await save()
+  expect(await api.listWatchEntries(UMC)).toMatchObject([{ addedDate: '2027-01-01' }])
+})
+
+it('連按兩次只加入一筆', async () => {
+  await open({ securityId: UMC })
+  await act(async () => {
+    const form = dialog()?.querySelector('form')
+    form?.requestSubmit()
+    form?.requestSubmit()
+  })
+  expect(api.createWatchEntry).toHaveBeenCalledTimes(1)
+})
+
+it('收盤價讀取中不能儲存，讀取失敗時可以自己填', async () => {
+  let fail: ((cause: Error) => void) | undefined
+  vi.mocked(api.listLatestPrices).mockImplementation(
+    () =>
+      new Promise((_resolve, reject) => {
+        fail = reject
+      }),
+  )
+  await open({ securityId: UMC })
+  expect((button('加入') as HTMLButtonElement).disabled).toBe(true)
+  await act(async () => fail?.(new Error('資料庫忙碌')))
+  expect((button('加入') as HTMLButtonElement).disabled).toBe(false)
+  expect(hint('加入時股價')).toBe('讀不到收盤價，可以自己填')
 })
 
 it('觀察不存在時說明', async () => {

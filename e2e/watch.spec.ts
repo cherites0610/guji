@@ -28,7 +28,8 @@ test('結束後重新加入，個股頁跟著更新', async ({ page }) => {
   await shot(page, 'watch-minimum')
   await page.getByRole('button', { name: '結束觀察' }).click()
   await page.getByRole('dialog').getByRole('button', { name: '結束觀察' }).click()
-  await page.getByRole('button', { name: '加入觀察', exact: true }).click()
+  // 時間軸的舊紀錄也有同名按鈕
+  await page.getByRole('complementary').getByRole('button', { name: '加入觀察' }).click()
   await page.getByLabel('目標價').fill('1,100')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog')).toBeHidden()
