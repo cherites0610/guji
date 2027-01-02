@@ -60,6 +60,17 @@ it('左側清單依狀態分組', async () => {
   ])
 })
 
+it('只有筆記或已結束觀察的股票列在其他', async () => {
+  const [security] = await api.listMySecurities()
+  vi.spyOn(api, 'listMySecurities').mockResolvedValue(security ? [security] : [])
+  vi.spyOn(api, 'listTransactions').mockResolvedValue([])
+  const [entry] = await api.listWatchEntries()
+  const ended = entry && security && { ...entry, securityId: security.id, endedDate: '2026-12-01' }
+  vi.spyOn(api, 'listWatchEntries').mockResolvedValue(ended ? [ended] : [])
+  await render()
+  expect(container.querySelector('nav section')?.textContent).toBe('其他1台積電2330')
+})
+
 it('沒有資料時顯示第一次使用', async () => {
   const empty = createMockApi('empty')
   vi.spyOn(api, 'listMySecurities').mockImplementation(empty.listMySecurities)
