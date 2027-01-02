@@ -36,5 +36,5 @@ jobs:
         if: always()
         with:
           name: smoke-test
-          path: smoke-test.png
+          path: smoke-test-*.png
           if-no-files-found: ignore
