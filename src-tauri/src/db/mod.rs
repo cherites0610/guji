@@ -1,10 +1,24 @@
 //! 資料表、migration 與讀寫
 
+// 任務 20 註冊指令之前，這些讀寫只有測試會用到
+#[allow(dead_code)]
+pub mod accounts;
+#[allow(dead_code)]
+mod check;
+#[allow(dead_code)]
+pub mod error;
 mod migrate;
 #[cfg(test)]
 mod schema_tests;
+#[allow(dead_code)]
+pub mod securities;
+#[allow(dead_code)]
+pub mod settings;
 #[cfg(test)]
 pub mod test_dir;
+mod text_enum;
+#[allow(dead_code)]
+pub mod transactions;
 
 use std::fmt;
 use std::io;
@@ -17,6 +31,9 @@ use crate::backup::BackupError;
 
 const FILE_NAME: &str = "guji.db";
 const BACKUP_DIR: &str = "backups";
+/// 時間戳記的 SQL：UTC ISO 8601
+#[allow(dead_code)]
+const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 #[derive(Debug)]
 pub enum OpenError {
@@ -100,6 +117,15 @@ fn open_with(data_dir: &Path, migrations: &[&str]) -> Result<Connection, OpenErr
     migrate::run(&mut conn, migrations, &data_dir.join(BACKUP_DIR))?;
     conn.pragma_update(None, "foreign_keys", true)?;
     Ok(conn)
+}
+
+/// 找不到資料時改為固定格式的錯誤
+#[allow(dead_code)]
+fn found<T>(row: rusqlite::Result<T>) -> error::Result<T> {
+    row.map_err(|e| match e {
+        rusqlite::Error::QueryReturnedNoRows => error::ApiError::not_found(),
+        e => e.into(),
+    })
 }
 
 #[cfg(test)]
