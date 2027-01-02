@@ -174,7 +174,7 @@ mod tests {
         );
 
         let change = SecurityUpdate {
-            name: "改名".into(),
+            name: " 改名 ".into(),
             kind: SecurityType::BondEtf,
         };
         let updated = update(&conn, created.id, &change).unwrap();
@@ -192,13 +192,17 @@ mod tests {
         for (symbol, name) in [
             ("0012", "測試乙"),
             ("001", "測試甲"),
+            ("000", "含 0012 的名稱"),
             ("00B", "百分 100%"),
             ("9001", "Test"),
         ] {
             add(&conn, symbol, name).unwrap();
         }
-        assert_eq!(symbols(search(&conn, "00", None)), ["001", "0012", "00B"]);
-        assert_eq!(symbols(search(&conn, "0012", None)), ["0012"]);
+        assert_eq!(
+            symbols(search(&conn, "00", None)),
+            ["000", "001", "0012", "00B"]
+        );
+        assert_eq!(symbols(search(&conn, "0012", None)), ["0012", "000"]);
         assert_eq!(symbols(search(&conn, "測試", Some(1))), ["001"]);
         assert_eq!(symbols(search(&conn, "00b", None)), ["00B"]);
         assert_eq!(symbols(search(&conn, "tes", None)), ["9001"]);

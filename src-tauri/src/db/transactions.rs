@@ -482,6 +482,8 @@ mod tests {
             assert_eq!(notes(conn), expected("很便宜"));
             update(conn, id, &with_reason(Buy, 2000, " ")).unwrap();
             assert!(notes(conn).is_empty());
+            create(conn, &with_reason(Buy, 1000, " ")).unwrap();
+            assert!(notes(conn).is_empty());
 
             let id = create(conn, &with_reason(Sell, -1000, "停利")).unwrap().id;
             assert_eq!(
