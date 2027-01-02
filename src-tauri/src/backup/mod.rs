@@ -68,10 +68,10 @@ fn create_auto_keeping(
     // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
     let partial = dir.join("auto.partial");
     let result = write_verified(conn, &partial).and_then(|()| {
-        let same = find_same(dir, &partial)?;
+        let same = find_same(dir, &partial, keep)?;
         let target = unused_path(conn, dir)?;
         fs::rename(&partial, &target)?;
-        if let Some(old) = same.filter(|old| !is_same_file(old, keep)) {
+        if let Some(old) = same {
             let _ = fs::remove_file(old);
         }
         Ok(target)
@@ -129,10 +129,12 @@ fn unused_path(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
     Ok(path)
 }
 
-fn find_same(dir: &Path, file: &Path) -> io::Result<Option<PathBuf>> {
+/// 排除 `keep`，才找得到其他內容相同的備份
+fn find_same(dir: &Path, file: &Path, keep: Option<&Path>) -> io::Result<Option<PathBuf>> {
     let content = fs::read(file)?;
     Ok(auto_backups(dir)?
         .into_iter()
+        .filter(|path| !is_same_file(path, keep))
         .find(|path| fs::read(path).is_ok_and(|other| other == content)))
 }
 

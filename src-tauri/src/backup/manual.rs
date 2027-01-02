@@ -346,9 +346,16 @@ mod tests {
 
         // 來源與目前的資料相同時也不刪除
         drop(other);
-        restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap();
-        restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap();
+        for _ in 0..4 {
+            restore(&mut conn, &oldest, &auto_dir(&dir)).unwrap();
+        }
         assert_eq!(fs::read(&oldest).unwrap(), content);
+        // 反覆還原同一份時，除了來源只多留一份
+        let same = fs::read_dir(auto_dir(&dir))
+            .unwrap()
+            .filter(|entry| fs::read(entry.as_ref().unwrap().path()).unwrap() == content)
+            .count();
+        assert_eq!(same, 2);
     }
 
     #[test]
