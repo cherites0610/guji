@@ -15,3 +15,8 @@ const twMerge = extendTailwindMerge({
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
+
+/** 當作 `ref` 使用，出現時取得焦點 */
+export function focus(element: HTMLElement | null) {
+  element?.focus()
+}
