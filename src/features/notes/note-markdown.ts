@@ -131,7 +131,9 @@ function unescapeUnused(markdown: string) {
 
 /** 筆記內容轉成編輯器的格式 */
 export function parseNote(markdown: string) {
-  return restoreEmptyParagraphs(manager.parse(markdown))
+  const content = restoreEmptyParagraphs(manager.parse(markdown))
+  // 沒有段落時游標會變成全選，排版按鈕無法反映目前的格式
+  return content.content?.length ? content : { ...content, content: [{ type: 'paragraph' }] }
 }
 
 /** 編輯器的內容轉成要儲存的 Markdown */

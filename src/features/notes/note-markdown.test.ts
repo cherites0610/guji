@@ -77,6 +77,13 @@ it('粗體結尾的空白會移到粗體外，文字不變', () => {
   expect(serializeNote(doc(p(t('重點 ', true), t('其他'))))).toBe('**重點** 其他')
 })
 
+it('空白筆記可以直接套用格式', () => {
+  const editor = make(parseNote(''))
+  editor.commands.toggleHeading({ level: 2 })
+  expect(editor.isActive('heading')).toBe(true)
+  editor.destroy()
+})
+
 it('不存最後的空白段落', () => {
   expect(serializeNote(doc(p(t('內文')), p(), p()))).toBe('內文')
   expect(serializeNote(doc(p()))).toBe('')

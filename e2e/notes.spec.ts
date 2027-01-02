@@ -52,7 +52,8 @@ test('最小視窗不會超出寬度', async ({ page }) => {
     await shot(page, `${name}-minimum`)
   }
   await page.getByRole('combobox', { name: '股票' }).click()
-  await expect(page.getByRole('option').first()).toBeInViewport({ ratio: 1 })
+  const stocks = page.getByRole('listbox', { name: '股票' })
+  await expect(stocks.getByRole('option').first()).toBeInViewport({ ratio: 1 })
   await shot(page, 'note-stock-picker')
 })
 

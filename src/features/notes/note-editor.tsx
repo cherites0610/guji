@@ -33,7 +33,12 @@ export function useNoteEditor(body: string, onChange: (body: string) => void) {
 }
 
 export function NoteBody({ editor }: { editor: Editor }) {
-  const isEmpty = useEditorState({ editor, selector: (state) => state.editor.isEmpty })
+  const isEmpty = useEditorState({
+    editor,
+    // 空白的項目或小標題不算，提示文字才不會和項目符號重疊
+    selector: ({ editor: { state } }) =>
+      state.doc.firstChild?.type.name === 'paragraph' && state.doc.content.size === 2,
+  })
   return (
     <div className="relative mt-3">
       {isEmpty && (
