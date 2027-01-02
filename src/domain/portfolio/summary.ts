@@ -21,7 +21,7 @@ export interface StockSummary<E extends LedgerEvent = LedgerEvent> {
   shares: number
   cost: Decimal
   realized: Decimal
-  /** 已實現損益相對於賣出部分的成本，沒有賣出則為 null */
+  /** 已實現損益相對於已移出的成本，成本為 0 則為 null */
   realizedRatio: Decimal | null
   dividends: Decimal
   /** 以下四項在持有中但沒有收盤價時為 null，不可當成 0 */

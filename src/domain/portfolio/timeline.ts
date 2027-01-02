@@ -39,8 +39,15 @@ export function buildTimeline(
   })
 
   const watches = watchEntries.toSorted((a, b) => a.id - b.id)
-  // 同一天依此順序發生：加入觀察、交易、筆記、結束觀察
+  const ended = (isSameDay: boolean) =>
+    watches.flatMap((watch): TimelineItem[] => {
+      const { addedDate, endedDate: date } = watch
+      if (date === null || (addedDate === date) !== isSameDay) return []
+      return [{ kind: 'watch-end', date, watch }]
+    })
+  // 同一天依此順序發生：結束先前的觀察、加入觀察、交易、筆記、結束當天才加入的觀察
   return [
+    ...ended(false),
     ...watches.map(
       (watch): TimelineItem => ({ kind: 'watch-start', date: watch.addedDate, watch }),
     ),
@@ -48,9 +55,7 @@ export function buildTimeline(
     ...byDate
       .filter((note) => !shown.has(note))
       .map((note): TimelineItem => ({ kind: 'note', date: note.noteDate, note })),
-    ...watches.flatMap((watch): TimelineItem[] =>
-      watch.endedDate === null ? [] : [{ kind: 'watch-end', date: watch.endedDate, watch }],
-    ),
+    ...ended(true),
   ]
     .toSorted((a, b) => compareText(a.date, b.date))
     .toReversed()

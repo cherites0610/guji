@@ -7,7 +7,6 @@ import {
   buyReasons,
   compare,
   daysBetween,
-  hasReachedTarget,
   summarizePortfolio,
   summarizeStock,
   type TimelineItem,
@@ -243,6 +242,12 @@ describe('時間軸', () => {
     expect(backward).toEqual(forward)
   })
 
+  it('同一天結束舊觀察並重新加入', () => {
+    const watches = [watch('2026-01-01', '2026-02-01'), watch('2026-02-01')]
+    const items = buildTimeline(summarizeStock([], watches, null), [], watches)
+    expect(items.map(describeItem)).toEqual(['watch-start', 'watch-end', 'watch-start'])
+  })
+
   it('理由與檢討併入交易，其他筆記另外列出', () => {
     const buy = transaction('buy', '2026-01-05', 100, 5000)
     const sell = transaction('sell', '2026-02-05', -50, 3000)
@@ -282,18 +287,6 @@ describe('漲跌與日期', () => {
 
   it('原價為 0 時沒有比例', () => {
     expect(compare('0', '10').ratio).toBeNull()
-  })
-
-  it.each([
-    ['等下跌，還沒到', '1285', '1150', '1150.5', false],
-    ['等下跌，剛好到', '1285', '1150', '1150.00', true],
-    ['等下跌，已經更低', '1285', '1150', '1100', true],
-    ['等上漲，還沒到', '612', '720', '648', false],
-    ['等上漲，已經更高', '612', '720', '725', true],
-    ['不知道方向', null, '720', '725', false],
-    ['沒有目標價', '612', null, '648', false],
-  ])('%s', (_name, priceAtAdd, targetPrice, close, expected) => {
-    expect(hasReachedTarget({ priceAtAdd, targetPrice }, close)).toBe(expected)
   })
 
   it('距離檢視日的天數，已過期為負', () => {

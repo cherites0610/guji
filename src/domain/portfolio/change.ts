@@ -1,5 +1,5 @@
 import type { Decimal } from 'decimal.js'
-import type { DecimalString, IsoDate, WatchEntry } from '@/api'
+import type { DecimalString, IsoDate } from '@/api'
 import { Exact } from '../exact'
 
 export interface Change {
@@ -17,21 +17,6 @@ export function compare(from: DecimalString, to: DecimalString): Change {
 
 export function ratioOf(part: Decimal, whole: Decimal): Decimal | null {
   return whole.isZero() ? null : part.div(whole)
-}
-
-/**
- * 是否已到目標價。目標價低於加入時股價代表等下跌，高於則代表等上漲；
- * 沒填加入時股價就無從得知方向，只有剛好相等才算
- */
-export function hasReachedTarget(
-  { priceAtAdd, targetPrice }: Pick<WatchEntry, 'priceAtAdd' | 'targetPrice'>,
-  close: DecimalString,
-): boolean {
-  if (targetPrice === null) return false
-  const target = new Exact(targetPrice)
-  if (target.equals(close)) return true
-  const waiting = priceAtAdd === null ? 0 : target.comparedTo(priceAtAdd)
-  return waiting !== 0 && new Exact(close).comparedTo(target) === waiting
 }
 
 /** 相差天數，`to` 較早時為負。檢視日已過期即為負數 */
