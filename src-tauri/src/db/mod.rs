@@ -4,12 +4,14 @@
 #[allow(dead_code)]
 pub mod accounts;
 #[allow(dead_code)]
-mod check;
+pub mod check;
 #[allow(dead_code)]
 pub mod error;
 mod migrate;
 #[allow(dead_code)]
 pub mod notes;
+#[allow(dead_code)]
+pub mod prices;
 #[cfg(test)]
 mod schema_tests;
 #[allow(dead_code)]
