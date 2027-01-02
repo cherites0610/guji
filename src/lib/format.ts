@@ -8,12 +8,19 @@ interface FormatOptions {
   signed?: boolean
 }
 
+/** 除不盡的尾數在此位數之後。先消除尾數，`0.4999…` 才會和 `0.5` 一樣進位 */
+const RESIDUE_DIGITS = 10
+
 /** 加上千分位與正負號，過程不經過浮點數。進位後為 0 時不帶正負號 */
 export function formatDecimal(
   value: string | Decimal,
   { digits, signed = false }: FormatOptions = {},
 ): string {
-  const text = new Decimal(value).toFixed(digits as number)
+  const exact = new Decimal(value)
+  const text =
+    digits === undefined
+      ? exact.toFixed()
+      : exact.toDecimalPlaces(Math.max(digits, RESIDUE_DIGITS)).toFixed(digits)
   const [integer = '', fraction] = text.replace('-', '').split('.')
   const grouped = integer.replace(/\B(?=(\d{3})+$)/g, ',')
   return signOf(text, signed) + grouped + (fraction === undefined ? '' : `.${fraction}`)

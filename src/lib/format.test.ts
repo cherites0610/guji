@@ -26,6 +26,9 @@ it('四捨五入到指定位數', () => {
   expect(formatDecimal('583', { digits: 2 })).toBe('583.00')
   expect(formatDecimal('1.005', { digits: 2 })).toBe('1.01')
   expect(formatDecimal('-999.5', { digits: 0 })).toBe('−1,000')
+  // 除不盡的尾數不影響進位
+  expect(formatDecimal('149.49999999999999999999', { digits: 0 })).toBe('150')
+  expect(formatDecimal('149.4999', { digits: 0 })).toBe('149')
 })
 
 it('損益帶正負號，進位後為 0 時不帶', () => {

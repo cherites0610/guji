@@ -1,8 +1,5 @@
-import { Decimal } from 'decimal.js'
 import type { AccountInput, DecimalString, IsoDate, SecurityType } from '@/api'
-
-/** 先以完整位數算完才捨去，避免中途進位影響結果 */
-const Exact = Decimal.clone({ precision: 60, rounding: Decimal.ROUND_DOWN })
+import { Exact } from '../exact'
 
 /** 未滿此股數為零股，適用零股最低手續費 */
 const BOARD_LOT = 1000
