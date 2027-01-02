@@ -2,6 +2,8 @@
 
 mod backup;
 mod db;
+// 任務 20 註冊指令之前，只有測試會用到
+#[allow(dead_code)]
 mod market;
 mod profile;
 
