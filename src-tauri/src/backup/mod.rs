@@ -4,9 +4,13 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
-use rusqlite::{Connection, OpenFlags, backup::Backup};
+use rusqlite::backup::{Backup, StepResult};
+use rusqlite::{Connection, OpenFlags};
+
+// 任務 20 註冊指令之前，只有測試會用到
+#[allow(dead_code)]
+mod manual;
 
 /// 自動備份保留的份數
 const KEEP: usize = 10;
@@ -19,6 +23,8 @@ pub enum BackupError {
     Sqlite(rusqlite::Error),
     /// 備份檔寫完後檢查不通過
     Damaged(String),
+    /// 其他程式正在使用檔案
+    Busy,
 }
 
 impl fmt::Display for BackupError {
@@ -27,6 +33,7 @@ impl fmt::Display for BackupError {
             Self::Io(e) => write!(f, "{e}"),
             Self::Sqlite(e) => write!(f, "{e}"),
             Self::Damaged(reason) => write!(f, "備份檔檢查不通過：{reason}"),
+            Self::Busy => write!(f, "檔案正在使用中，請稍後再試"),
         }
     }
 }
@@ -46,23 +53,32 @@ impl From<rusqlite::Error> for BackupError {
 }
 
 /// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份。
-/// 已有內容相同的備份時直接沿用，升級反覆失敗才不會把較舊的備份擠掉
+/// 已有內容相同的備份時只留新的這份，升級反覆失敗才不會把較舊的備份擠掉
 pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
+    create_auto_keeping(conn, dir, None)
+}
+
+/// `keep` 不會被刪除，用來保護正要還原的備份
+fn create_auto_keeping(
+    conn: &Connection,
+    dir: &Path,
+    keep: Option<&Path>,
+) -> Result<PathBuf, BackupError> {
     fs::create_dir_all(dir)?;
     // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
     let partial = dir.join("auto.partial");
     let result = write_verified(conn, &partial).and_then(|()| {
-        if let Some(existing) = find_same(dir, &partial)? {
-            fs::remove_file(&partial)?;
-            return Ok(existing);
-        }
+        let same = find_same(dir, &partial, keep)?;
         let target = unused_path(conn, dir)?;
         fs::rename(&partial, &target)?;
+        if let Some(old) = same {
+            let _ = fs::remove_file(old);
+        }
         Ok(target)
     });
     match result {
         Ok(target) => {
-            prune(dir, &target);
+            prune(dir, &target, keep);
             Ok(target)
         }
         Err(e) => {
@@ -77,7 +93,9 @@ fn write_verified(conn: &Connection, path: &Path) -> Result<(), BackupError> {
         fs::remove_file(path)?;
     }
     let mut copy = Connection::open(path)?;
-    Backup::new(conn, &mut copy)?.run_to_completion(1000, Duration::ZERO, None)?;
+    copy_all(conn, &mut copy)?;
+    // 來源可能使用 WAL，改回單一檔案
+    copy.query_row("PRAGMA journal_mode = DELETE", [], |_| Ok(()))?;
     copy.close().map_err(|(_, e)| e)?;
 
     let copy = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -86,6 +104,14 @@ fn write_verified(conn: &Connection, path: &Path) -> Result<(), BackupError> {
         Ok(())
     } else {
         Err(BackupError::Damaged(report))
+    }
+}
+
+/// 一次複製完，鎖住時等到連線的逾時為止
+fn copy_all(from: &Connection, to: &mut Connection) -> Result<(), BackupError> {
+    match Backup::new(from, to)?.step(-1)? {
+        StepResult::Done => Ok(()),
+        _ => Err(BackupError::Busy),
     }
 }
 
@@ -103,10 +129,12 @@ fn unused_path(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
     Ok(path)
 }
 
-fn find_same(dir: &Path, file: &Path) -> io::Result<Option<PathBuf>> {
+/// 排除 `keep`，才找得到其他內容相同的備份
+fn find_same(dir: &Path, file: &Path, keep: Option<&Path>) -> io::Result<Option<PathBuf>> {
     let content = fs::read(file)?;
     Ok(auto_backups(dir)?
         .into_iter()
+        .filter(|path| !is_same_file(path, keep))
         .find(|path| fs::read(path).is_ok_and(|other| other == content)))
 }
 
@@ -118,16 +146,25 @@ fn auto_backups(dir: &Path) -> io::Result<Vec<PathBuf>> {
 }
 
 /// 刪不掉舊備份時不影響這次的結果，下次會再試
-fn prune(dir: &Path, newest: &Path) {
+fn prune(dir: &Path, newest: &Path, keep: Option<&Path>) {
     let Ok(mut old) = auto_backups(dir) else {
         return;
     };
     old.retain(|path| path != newest);
     old.sort();
     let extra = (old.len() + 1).saturating_sub(KEEP);
-    for path in &old[..extra] {
+    for path in old[..extra].iter().filter(|old| !is_same_file(old, keep)) {
         let _ = fs::remove_file(path);
     }
+}
+
+fn is_same_file(path: &Path, other: Option<&Path>) -> bool {
+    other.is_some_and(
+        |other| match (fs::canonicalize(path), fs::canonicalize(other)) {
+            (Ok(path), Ok(other)) => path == other,
+            _ => false,
+        },
+    )
 }
 
 fn is_auto(path: &Path) -> bool {
@@ -186,14 +223,15 @@ mod tests {
     }
 
     #[test]
-    fn 內容相同時沿用原本的備份() {
+    fn 內容相同時只留最新的一份() {
         let dir = TestDir::new();
         let conn = sample();
-        let first = create_auto(&conn, dir.path()).unwrap();
-        assert_eq!(create_auto(&conn, dir.path()).unwrap(), first);
+        create_auto(&conn, dir.path()).unwrap();
+        let latest = create_auto(&conn, dir.path()).unwrap();
+        assert!(latest.exists());
         assert_eq!(names(dir.path()).len(), 1);
         conn.execute("INSERT INTO t VALUES ('新資料')", []).unwrap();
-        assert_ne!(create_auto(&conn, dir.path()).unwrap(), first);
+        create_auto(&conn, dir.path()).unwrap();
         assert_eq!(names(dir.path()).len(), 2);
     }
 

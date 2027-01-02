@@ -36,7 +36,8 @@ pub fn run(conn: &mut Connection, migrations: &[&str], backup_dir: &Path) -> Res
     apply(conn, version, migrations).map_err(|source| OpenError::Migration { source, backup })
 }
 
-fn apply(conn: &mut Connection, version: usize, migrations: &[&str]) -> rusqlite::Result<()> {
+/// 從 `version` 升級到最新，全部成功才寫入
+pub fn apply(conn: &mut Connection, version: usize, migrations: &[&str]) -> rusqlite::Result<()> {
     // 重建資料表時，外鍵檢查會連帶刪除其他表的資料，改為提交前統一檢查
     conn.pragma_update(None, "foreign_keys", false)?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
