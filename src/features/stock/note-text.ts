@@ -1,0 +1,18 @@
+/**
+ * 時間軸上的筆記內容：第一個小標題之前的文字，去除 Markdown 符號；後面還有內容時以 `…` 結尾。
+ * 以小標題開頭的筆記則取第一段
+ */
+export function summarizeNote(body: string): string {
+  const [first = '', ...rest] = body.trim().split(/^(?=#{1,6} )/m)
+  const withoutHeading = first.replace(/^#{1,6} .*\n?/, '').trim()
+  const text = plainText(withoutHeading || first)
+  return rest.length > 0 ? `${text} …` : text
+}
+
+function plainText(markdown: string) {
+  return markdown
+    .replace(/^(#{1,6}|>) /gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1')
+    .trim()
+}
