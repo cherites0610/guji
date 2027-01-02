@@ -47,6 +47,7 @@ function describeTotal({ total, holdings, priceDate }: Overview) {
 
 function RecentNotes({ overview: { notes, nameOf, today } }: { overview: Overview }) {
   if (notes.length === 0) return null
+  const isWide = notes.some(({ noteDate }) => noteDate.slice(0, 4) !== today.slice(0, 4))
   return (
     <section className="mt-8">
       <h2 className="font-bold">最近筆記</h2>
@@ -56,6 +57,7 @@ function RecentNotes({ overview: { notes, nameOf, today } }: { overview: Overvie
             key={note.id}
             date={note.noteDate}
             label={formatNearDate(note.noteDate, today)}
+            isWide={isWide}
           >
             <NoteContent
               note={note}

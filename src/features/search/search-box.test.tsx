@@ -83,6 +83,28 @@ it('按 Enter 開啟第一個結果', async () => {
   expect(window.location.hash).toBe('#/stocks/5')
 })
 
+it('結果還沒回來時按 Enter，開啟符合目前輸入的股票', async () => {
+  await search('台積')
+  vi.mocked(api.searchSecurities).mockReturnValue(new Promise(() => {}))
+  await search('台達')
+  await act(async () => container.querySelector<HTMLFormElement>('form')?.requestSubmit())
+  expect(window.location.hash).toBe('#/stocks/5')
+})
+
+it('注音選字途中不搜尋，選完才顯示結果', async () => {
+  await act(async () => {
+    input().focus()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input(), 'ㄊㄞ')
+    input().dispatchEvent(
+      Object.assign(new Event('input', { bubbles: true }), { isComposing: true }),
+    )
+  })
+  expect(input().value).toBe('ㄊㄞ')
+  expect(popup()).toBeNull()
+  await search('台達')
+  expect(groups()).toEqual([['我的股票', '台達電2308觀察中']])
+})
+
 it.each([
   ['觀察鴻海', '加入觀察'],
   ['買進鴻海', '新增交易'],

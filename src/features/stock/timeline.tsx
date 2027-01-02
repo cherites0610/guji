@@ -8,6 +8,7 @@ import type { LedgerStep } from '@/domain/ledger'
 import { buildTimeline, compare, daysBetween, type TimelineItem } from '@/domain/portfolio'
 import { formatDecimal, formatMonthDay } from '@/lib/format'
 import { noteTypeLabels, transactionTypeLabels } from '@/lib/labels'
+import { cn } from '@/lib/utils'
 import { navigate } from '@/router'
 import { plainText, summarizeNote } from './note-text'
 import { formatNearDate, type Stock } from './stock-data'
@@ -92,15 +93,18 @@ function Row({ item }: { item: TimelineItem }) {
 export function DatedRow({
   date,
   label,
+  isWide = false,
   children,
 }: {
   date: IsoDate
   label: string
+  /** 清單中有日期帶年份時，每一列都留寬一點才會對齊 */
+  isWide?: boolean
   children: ReactNode
 }) {
   return (
     <li className="relative flex items-baseline gap-2 py-3.5">
-      <time dateTime={date} className="min-w-11 shrink-0 text-muted">
+      <time dateTime={date} className={cn('shrink-0 text-muted', isWide ? 'min-w-23' : 'min-w-11')}>
         {label}
       </time>
       <div className="min-w-0 flex-1">{children}</div>

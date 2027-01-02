@@ -7,11 +7,13 @@ export function SearchBox() {
   const [query, setQuery] = useState('')
   const [isActive, setIsActive] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const keyword = query.trim()
+  // 注音選字途中的內容不用來搜尋
+  const [keyword, setKeyword] = useState('')
 
   /** 焦點先回到搜尋框，對話框關閉後才有地方可以回去 */
   function close() {
     setQuery('')
+    setKeyword('')
     input.current?.focus()
   }
 
@@ -47,7 +49,12 @@ export function SearchBox() {
         placeholder="搜尋代號或名稱"
         autoComplete="off"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value)
+          const { isComposing } = event.nativeEvent as InputEvent
+          if (!isComposing) setKeyword(event.target.value.trim())
+        }}
+        onCompositionEnd={(event) => setKeyword(event.currentTarget.value.trim())}
         className="h-9.5 w-full rounded-full bg-page px-4 text-label"
       />
       {isActive && keyword !== '' && (

@@ -59,8 +59,7 @@ export function SearchResults({ keyword, onOpenStock, onOpenDialog }: SearchResu
           <li key={security.id}>
             <button
               type="button"
-              // 結果還是前一次的內容時，不讓 Enter 開錯股票
-              data-result={found.data ? '' : undefined}
+              data-result
               onClick={() => onOpenStock(security.id)}
               className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-item px-2 py-1.5 text-left hover:bg-subtle"
             >
