@@ -45,10 +45,10 @@ export function FirstRunPage() {
               <button
                 type="button"
                 onClick={() => openDialog(dialog)}
-                className="h-full w-full rounded-section bg-subtle px-4.5 py-4 text-left align-top hover:bg-selected"
+                className="flex size-full flex-col rounded-section bg-subtle px-4.5 py-4 text-left hover:bg-selected"
               >
-                <span className="block font-medium">{title}</span>
-                <span className="block text-label text-muted">{description}</span>
+                <span className="font-medium">{title}</span>
+                <span className="text-label text-muted">{description}</span>
               </button>
             </li>
           ))}
