@@ -213,6 +213,16 @@ mod tests {
     }
 
     #[test]
+    fn 升級反覆失敗只留一份備份() {
+        let dir = TestDir::new();
+        open_with(dir.path(), &[V1]).unwrap();
+        for _ in 0..3 {
+            open_with(dir.path(), &[V1, "壞掉的 SQL"]).unwrap_err();
+        }
+        assert_eq!(backups(&dir).len(), 1);
+    }
+
+    #[test]
     fn 全新安裝失敗時不留下半套資料表() {
         let dir = TestDir::new();
         let error = open_with(dir.path(), &[V1, "壞掉的 SQL"]).unwrap_err();

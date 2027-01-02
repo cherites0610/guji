@@ -45,12 +45,17 @@ impl From<rusqlite::Error> for BackupError {
     }
 }
 
-/// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份
+/// 升級或還原前的自動備份。確認備份檔可用後，才刪除超出份數的舊備份。
+/// 已有內容相同的備份時直接沿用，升級反覆失敗才不會把較舊的備份擠掉
 pub fn create_auto(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
     fs::create_dir_all(dir)?;
     // 完成前使用另一個檔名，中斷時不會留下看似正常的備份
     let partial = dir.join("auto.partial");
     let result = write_verified(conn, &partial).and_then(|()| {
+        if let Some(existing) = find_same(dir, &partial)? {
+            fs::remove_file(&partial)?;
+            return Ok(existing);
+        }
         let target = unused_path(conn, dir)?;
         fs::rename(&partial, &target)?;
         Ok(target)
@@ -98,15 +103,26 @@ fn unused_path(conn: &Connection, dir: &Path) -> Result<PathBuf, BackupError> {
     Ok(path)
 }
 
+fn find_same(dir: &Path, file: &Path) -> io::Result<Option<PathBuf>> {
+    let content = fs::read(file)?;
+    Ok(auto_backups(dir)?
+        .into_iter()
+        .find(|path| fs::read(path).is_ok_and(|other| other == content)))
+}
+
+fn auto_backups(dir: &Path) -> io::Result<Vec<PathBuf>> {
+    Ok(fs::read_dir(dir)?
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| is_auto(path))
+        .collect())
+}
+
 /// 刪不掉舊備份時不影響這次的結果，下次會再試
 fn prune(dir: &Path, newest: &Path) {
-    let Ok(entries) = fs::read_dir(dir) else {
+    let Ok(mut old) = auto_backups(dir) else {
         return;
     };
-    let mut old: Vec<PathBuf> = entries
-        .filter_map(|entry| Some(entry.ok()?.path()))
-        .filter(|path| path != newest && is_auto(path))
-        .collect();
+    old.retain(|path| path != newest);
     old.sort();
     let extra = (old.len() + 1).saturating_sub(KEEP);
     for path in &old[..extra] {
@@ -158,7 +174,8 @@ mod tests {
         fs::write(dir.path().join("我的備份.db"), "手動").unwrap();
         let conn = sample();
         let created: Vec<String> = (0..12)
-            .map(|_| {
+            .map(|n| {
+                conn.execute("INSERT INTO t VALUES (?1)", [n]).unwrap();
                 let path = create_auto(&conn, dir.path()).unwrap();
                 path.file_name().unwrap().to_str().unwrap().to_owned()
             })
@@ -166,6 +183,18 @@ mod tests {
         let mut expected = created[2..].to_vec();
         expected.push("我的備份.db".into());
         assert_eq!(names(dir.path()), expected);
+    }
+
+    #[test]
+    fn 內容相同時沿用原本的備份() {
+        let dir = TestDir::new();
+        let conn = sample();
+        let first = create_auto(&conn, dir.path()).unwrap();
+        assert_eq!(create_auto(&conn, dir.path()).unwrap(), first);
+        assert_eq!(names(dir.path()).len(), 1);
+        conn.execute("INSERT INTO t VALUES ('新資料')", []).unwrap();
+        assert_ne!(create_auto(&conn, dir.path()).unwrap(), first);
+        assert_eq!(names(dir.path()).len(), 2);
     }
 
     #[test]
