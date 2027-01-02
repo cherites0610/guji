@@ -22,19 +22,6 @@ export function Page({ aside, children }: PageProps) {
   )
 }
 
-/** 還沒完成的畫面 */
-export function PlaceholderPage({ title, action }: { title: string; action?: ReactNode }) {
-  return (
-    <Page>
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-title font-bold">{title}</h1>
-        {action}
-      </div>
-      <p className="mt-2 text-muted">這個畫面還在製作。</p>
-    </Page>
-  )
-}
-
 /** 無法顯示內容時的說明 */
 export function ErrorPage({ title, message }: { title: string; message: string }) {
   return (

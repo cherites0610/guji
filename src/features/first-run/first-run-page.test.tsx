@@ -120,3 +120,16 @@ it('沒有股票清單時說明原因，可以重試或手動新增', async () =
   expect(alert()).toBeUndefined()
   expect(main()).not.toContain('重試')
 })
+
+it('還沒下載過時不說是連線失敗，只缺一個市場時說明是哪個', async () => {
+  vi.mocked(api.getMarketStatus).mockResolvedValue([
+    { market: 'TWSE', dataDate: '2026-12-31', error: null },
+    { market: 'TPEX', dataDate: null, error: null },
+  ])
+  await render()
+  expect(container.querySelector('main [role=alert]')).toBeNull()
+  expect(main()).toContain('還沒有上櫃股票清單，暫時搜尋不到上櫃股票')
+  expect(main()).toContain('清單要從網路下載')
+  await click('下載')
+  expect(api.updateMarket).toHaveBeenCalledOnce()
+})

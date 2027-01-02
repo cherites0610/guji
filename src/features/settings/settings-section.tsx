@@ -32,7 +32,7 @@ export function SettingsSection({ title, note, message, error, children }: Setti
 
 interface SettingsRowProps {
   title: ReactNode
-  description?: string
+  description?: ReactNode
   /** 右側的輸入框、按鈕或狀態 */
   children: ReactNode
 }

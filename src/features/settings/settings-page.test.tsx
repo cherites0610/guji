@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { App } from '@/app'
 import { api } from '@/api'
 import { createMockApi } from '@/api/mock'
+import { closeDialog, openDialog } from '@/dialogs'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -61,12 +62,14 @@ function button(name: string) {
 const click = (name: string) => act(async () => button(name).click())
 
 function input(label: string) {
-  const found = [...container.querySelectorAll('label')].find((item) => textOf(item) === label)
+  const found = [...(dialog() ?? container).querySelectorAll('label')].find(
+    (item) => textOf(item) === label,
+  )
   return document.getElementById(found?.htmlFor ?? '') as HTMLInputElement
 }
 /** 欄位左側的訊息 */
 const message = (label: string) =>
-  textOf(document.getElementById(input(label).getAttribute('aria-describedby') ?? ''))
+  textOf(document.getElementById(`${input(label).id}-message`))
 
 async function type(label: string, value: string) {
   const element = input(label)
@@ -143,24 +146,71 @@ it('不合理的數字不儲存，並保留輸入的內容', async () => {
   expect((await account())?.feeDiscount).toBe('1')
 })
 
-it('連續修改兩個欄位不會互相蓋掉', async () => {
+it('第一個欄位還在儲存時修改第二個，不會互相蓋掉', async () => {
+  const update = vi.mocked(api.updateAccount).getMockImplementation()
+  let finish: (() => void) | undefined
+  vi.mocked(api.updateAccount).mockImplementationOnce(async (id, value) => {
+    await new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    if (!update) throw new Error('沒有假資料')
+    return update(id, value)
+  })
   await type('整股最低手續費', '15')
-  await act(async () => {
-    input('整股最低手續費').blur()
-    input('零股最低手續費').focus()
-  })
+  await blur('整股最低手續費')
   await type('零股最低手續費', '5')
-  await act(async () => {
-    input('零股最低手續費').blur()
-    void closeWindow()
-  })
+  await blur('零股最低手續費')
+  await act(async () => finish?.())
   expect(await account()).toMatchObject({ minFee: '15', minFeeOdd: '5' })
+})
+
+it('修改折扣後，之後的試算使用新的折扣', async () => {
+  const fee = async () => {
+    await act(async () =>
+      openDialog({ name: 'transaction', securityId: 1, transactionType: 'buy' }),
+    )
+    await type('股數', '1000')
+    await type('成交單價', '100')
+    const { value } = input('手續費')
+    await act(async () => closeDialog())
+    return value
+  }
+  expect(await fee()).toBe('85')
+  await type('手續費折扣', '10')
+  await blur('手續費折扣')
+  expect(await fee()).toBe('142')
+})
+
+it('用快速鍵換頁時也儲存', async () => {
+  await type('手續費折扣', '5')
+  await act(async () => {
+    window.location.hash = '#/notes'
+    window.dispatchEvent(new Event('hashchange'))
+  })
+  expect((await account())?.feeDiscount).toBe('0.5')
+})
+
+it('還原後捨棄沒存成功的輸入，不寫進還原的資料', async () => {
+  await type('手續費折扣', '65')
+  await blur('手續費折扣')
+  vi.mocked(api.updateAccount).mockRejectedValueOnce(new Error('磁碟空間不足'))
+  await type('整股最低手續費', '15')
+  await blur('整股最低手續費')
+  await click('選擇檔案')
+  await click('還原')
+  expect([input('手續費折扣').value, message('手續費折扣')]).toEqual(['6', ''])
+  expect([input('整股最低手續費').value, message('整股最低手續費')]).toEqual(['20', ''])
+  await act(async () => closeWindow())
+  expect(await account()).toMatchObject({ feeDiscount: '0.6', minFee: '20' })
 })
 
 it('關閉視窗前儲存還在輸入的設定', async () => {
   await type('整股最低手續費', '15')
   await act(async () => closeWindow())
   expect((await account())?.minFee).toBe('15')
+  await type('整股最低手續費', '二十')
+  // 存不了時讓關閉視窗的流程知道
+  await act(async () => expect(closeWindow()).rejects.toThrow('請輸入數字'))
 })
 
 it('儲存失敗時顯示原因，可以再試一次', async () => {
@@ -211,6 +261,7 @@ it('還原前要確認，還原後畫面更新', async () => {
   expect(dialog()).toBeNull()
   expect(api.restoreBackup).toHaveBeenCalledWith('D:\\備份\\guji-2026-12-28.db')
   expect(input('整股最低手續費').value).toBe('20')
+  expect(message('整股最低手續費')).toBe('')
   expect(textOf(section('備份'))).toContain('已從 D:\\備份\\guji-2026-12-28.db 還原')
 })
 

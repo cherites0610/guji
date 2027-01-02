@@ -28,79 +28,105 @@ function saveField(accountId: number, field: FeeField, value: string) {
   return saving
 }
 
-export function FeeSettings({ account }: { account: Account }) {
+interface FeeSettingsProps {
+  account: Account
+  /** 還原備份的次數，改變時捨棄還沒存的輸入，以免寫進還原後的資料 */
+  restoreCount: number
+}
+
+export function FeeSettings({ account, restoreCount }: FeeSettingsProps) {
+  const shared = { account, restoreCount }
   return (
     <SettingsSection title="手續費與稅" note="只影響之後的試算，已記錄的交易不會改變。">
       <FeeRow
-        account={account}
+        {...shared}
         field="feeDiscount"
         label="手續費折扣"
         description="填 6 代表 6 折，沒有折扣填 10"
         unit="折"
       />
-      <FeeRow account={account} field="minFee" label="整股最低手續費" unit="元" />
-      <FeeRow account={account} field="minFeeOdd" label="零股最低手續費" unit="元" />
+      <FeeRow {...shared} field="minFee" label="整股最低手續費" unit="元" />
+      <FeeRow {...shared} field="minFeeOdd" label="零股最低手續費" unit="元" />
     </SettingsSection>
   )
 }
 
-interface FeeRowProps {
-  account: Account
+interface FeeRowProps extends FeeSettingsProps {
   field: FeeField
   label: string
   description?: string
   unit: string
 }
 
+/** `draft` 為 null 時顯示已儲存的設定 */
+const blank: { draft: string | null; error: string | null; isSaved: boolean } = {
+  draft: null,
+  error: null,
+  isSaved: false,
+}
+
 /** 離開欄位或按 Enter 時儲存 */
-function FeeRow({ account, field, label, description, unit }: FeeRowProps) {
+function FeeRow({ account, restoreCount, field, label, description, unit }: FeeRowProps) {
   const id = useId()
   const saved = field === 'feeDiscount' ? toDiscount(account.feeDiscount) : account[field]
-  // null 代表沒有在修改，顯示已儲存的設定
-  const [draft, setDraft] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [isSaved, setIsSaved] = useState(false)
-  const latestDraft = useRef<string | null>(null)
+  const [form, setForm] = useState({ ...blank, restoreCount })
+  const { draft, error, isSaved } = form.restoreCount === restoreCount ? form : blank
+  /** 還沒存的輸入，沒有則為 null */
+  const unsaved = useRef<{ text: string; restoreCount: number } | null>(null)
 
   function change(next: string | null) {
-    latestDraft.current = next
-    setDraft(next)
-    setError(null)
-    setIsSaved(false)
+    unsaved.current = next === null ? null : { text: next, restoreCount }
+    setForm({ ...blank, draft: next, restoreCount })
   }
 
+  /** 失敗時顯示原因並拋出錯誤 */
   async function save() {
-    const text = latestDraft.current
-    if (text === null) return
+    const input = unsaved.current
+    if (input?.restoreCount !== restoreCount) return
     try {
-      const value = parse(field, text)
+      const value = parse(field, input.text)
       await saveField(account.id, field, value)
       refreshData()
       // 儲存期間又修改時，留給下一次儲存
-      if (latestDraft.current !== text) return
-      latestDraft.current = null
-      setDraft(null)
-      setError(null)
-      setIsSaved(true)
+      if (unsaved.current !== input) return
+      unsaved.current = null
+      // 重新讀取完成前也顯示新的設定
+      const next = field === 'feeDiscount' ? toDiscount(value) : value
+      setForm({ draft: next, error: null, isSaved: true, restoreCount })
     } catch (cause) {
-      if (latestDraft.current === text) setError(toApiError(cause).message)
+      if (unsaved.current === input) {
+        setForm({ ...blank, draft: input.text, error: toApiError(cause).message, restoreCount })
+      }
+      throw cause
     }
   }
+  const trySave = () => save().catch(() => {})
 
   // 關閉視窗時游標可能還在欄位裡
   const saveBeforeClose = useEffectEvent(save)
-  useEffect(() => api.onBeforeClose(() => saveBeforeClose()), [])
+  const saveBeforeLeave = useEffectEvent(trySave)
+  useEffect(() => {
+    const unsubscribe = api.onBeforeClose(() => saveBeforeClose())
+    return () => {
+      unsubscribe()
+      // 用快速鍵換頁時不會觸發離開欄位
+      void saveBeforeLeave()
+    }
+  }, [])
 
   function onKeyDown(event: KeyboardEvent) {
     // 選字中的按鍵屬於輸入法
     if (event.nativeEvent.isComposing) return
-    if (event.key === 'Enter') void save()
+    if (event.key === 'Enter') void trySave()
     if (event.key === 'Escape') change(null)
   }
 
   const message = error ?? (isSaved ? '已儲存' : null)
   return (
-    <SettingsRow title={<label htmlFor={id}>{label}</label>} description={description}>
+    <SettingsRow
+      title={<label htmlFor={id}>{label}</label>}
+      description={description && <span id={`${id}-description`}>{description}</span>}
+    >
       <div className="flex items-center gap-2">
         <output
           id={`${id}-message`}
@@ -113,10 +139,10 @@ function FeeRow({ account, field, label, description, unit }: FeeRowProps) {
           inputMode="decimal"
           autoComplete="off"
           aria-invalid={error ? true : undefined}
-          aria-describedby={`${id}-message`}
+          aria-describedby={`${id}-description ${id}-message`}
           value={draft ?? saved}
           onChange={(event) => change(event.target.value)}
-          onBlur={save}
+          onBlur={trySave}
           onKeyDown={onKeyDown}
           className="h-9.5 w-19 text-right"
         />
@@ -128,7 +154,7 @@ function FeeRow({ account, field, label, description, unit }: FeeRowProps) {
 
 function parse(field: FeeField, text: string) {
   const value = parseDecimal(text)
-  if (value === null || new Decimal(value).isNegative()) {
+  if (value === null) {
     throw validationError('invalid', '請輸入數字，且不可為負數', field)
   }
   if (field !== 'feeDiscount') return value

@@ -10,6 +10,7 @@ import { SettingsRow, SettingsSection } from './settings-section'
 
 export function SettingsPage() {
   const { data, error } = useApi('settings', load)
+  const [restoreCount, setRestoreCount] = useState(0)
   if (error && !data) return <ErrorPage title="無法顯示設定" message={error.message} />
   if (!data) return null
   const { info, account, markets } = data
@@ -22,9 +23,12 @@ export function SettingsPage() {
             無法更新畫面：{error.message}
           </p>
         )}
-        {account && <FeeSettings account={account} />}
+        {account && <FeeSettings account={account} restoreCount={restoreCount} />}
         <MarketSettings markets={markets} />
-        <BackupSettings lastBackupDate={info.lastBackupDate} />
+        <BackupSettings
+          lastBackupDate={info.lastBackupDate}
+          onRestored={() => setRestoreCount((count) => count + 1)}
+        />
         <About version={info.version} />
       </div>
     </Page>

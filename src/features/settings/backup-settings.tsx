@@ -6,19 +6,22 @@ import { formatDate } from '@/lib/format'
 import { refreshData } from '@/lib/use-api'
 import { SettingsRow, SettingsSection } from './settings-section'
 
-export function BackupSettings({ lastBackupDate }: { lastBackupDate: IsoDate | null }) {
+interface BackupSettingsProps {
+  lastBackupDate: IsoDate | null
+  onRestored: () => void
+}
+
+export function BackupSettings({ lastBackupDate, onRestored }: BackupSettingsProps) {
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [isBusy, setIsBusy] = useState(false)
   /** 選好、等待確認的備份檔 */
   const [path, setPath] = useState<string | null>(null)
   const isLocked = useRef(false)
 
-  /** 選檔視窗開啟期間不能再按其他按鈕 */
+  /** 選檔視窗開啟期間不執行其他操作。不停用按鈕，關閉視窗後焦點才能回到原處 */
   async function run(action: () => Promise<void>) {
     if (isLocked.current) return
     isLocked.current = true
-    setIsBusy(true)
     setMessage(null)
     setError(null)
     try {
@@ -26,7 +29,6 @@ export function BackupSettings({ lastBackupDate }: { lastBackupDate: IsoDate | n
     } catch (cause) {
       setError(toApiError(cause).message)
     }
-    setIsBusy(false)
     isLocked.current = false
   }
 
@@ -45,12 +47,12 @@ export function BackupSettings({ lastBackupDate }: { lastBackupDate: IsoDate | n
         title="備份到檔案"
         description={lastBackupDate ? `上次備份：${formatDate(lastBackupDate)}` : '還沒有備份過'}
       >
-        <Button variant="outline" disabled={isBusy} onClick={backUp}>
+        <Button variant="outline" onClick={backUp}>
           立即備份
         </Button>
       </SettingsRow>
       <SettingsRow title="從備份還原" description="會取代目前所有資料，還原前會先自動備份一次">
-        <Button variant="outline" disabled={isBusy} onClick={choose}>
+        <Button variant="outline" onClick={choose}>
           選擇檔案
         </Button>
       </SettingsRow>
@@ -60,6 +62,7 @@ export function BackupSettings({ lastBackupDate }: { lastBackupDate: IsoDate | n
           onClose={() => setPath(null)}
           onRestored={() => {
             setPath(null)
+            onRestored()
             setMessage(`已從 ${path} 還原`)
           }}
         />

@@ -75,27 +75,31 @@ function MissingStocks({ markets }: { markets: MarketStatus[] }) {
   const missing = markets.filter((status) => status.dataDate === null)
   if (missing.length === 0) return null
   const names = missing.map(({ market }) => marketLabels[market]).join('、')
+  const searchable = missing.length < markets.length ? names : ''
   const reasons = new Set([...missing.map((status) => status.error), error].filter(Boolean))
+  const hasFailed = reasons.size > 0
   return (
     <section
       aria-label="股票清單"
       className="mt-6 flex items-center justify-between gap-6 rounded-section border border-line px-4.5 py-4"
     >
-      <div role={reasons.size > 0 ? 'alert' : undefined} className="min-w-0">
-        <p className="font-medium">還沒有{names}股票清單，暫時搜尋不到股票</p>
+      <div role={hasFailed ? 'alert' : undefined} className="min-w-0">
+        <p className="font-medium">還沒有{names}股票清單，暫時搜尋不到{searchable}股票</p>
         {[...reasons].map((reason) => (
           <p key={reason} className="text-label text-muted">
             {reason}
           </p>
         ))}
-        <p className="text-label text-muted">請確認網路連線後再試一次，也可以先手動新增股票。</p>
+        <p className="text-label text-muted">
+          {hasFailed ? '請確認網路連線後再試一次' : '清單要從網路下載'}，也可以先手動新增股票。
+        </p>
       </div>
       <div className="flex shrink-0 gap-2">
         <Button variant="outline" onClick={() => openDialog({ name: 'security' })}>
           手動新增股票
         </Button>
         <Button disabled={isUpdating} onClick={update}>
-          {isUpdating ? '下載中…' : '重試'}
+          {isUpdating ? '下載中…' : hasFailed ? '重試' : '下載'}
         </Button>
       </div>
     </section>
