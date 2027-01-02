@@ -32,21 +32,18 @@ const escapeLineStart = (line: string) =>
     // 看起來像標籤的文字會讓項目提早結束
     .replace(/^(\s*)&lt;(?=[a-z!/?])/i, '$1\\<')
 
-/** 在清單或引用裡 */
-const isNested = (context?: { parentType?: string | null }) =>
-  context?.parentType !== undefined && context.parentType !== 'doc'
-
 const NoteParagraph = Paragraph.extend({
   renderMarkdown(node, helpers, context) {
+    const isNested = context?.parentType !== undefined && context.parentType !== 'doc'
     const text = (this.parent?.(node, helpers, context) ?? '')
       .replace(/^[^\S\n]+$/gm, '')
       // 段落開頭、結尾的換行與空白沒有內容，留著會讓項目清單解析錯誤
       .replace(/^[ \t\n]+|\s+$/g, '')
       .replace(/[ \t]+\n/g, '\n')
       // 清單與引用內的空行會讓後面的文字跑到外面
-      .replace(/\n{2,}/g, isNested(context) ? '\n' : '\n\n')
+      .replace(/\n{2,}/g, isNested ? '\n' : '\n\n')
     // 清單與引用內的空白段落要留記號，否則重新開啟時清單會散開
-    if (!text && isNested(context)) return '&nbsp;'
+    if (!text && isNested) return '&nbsp;'
     return text.split('\n').map(escapeLineStart).join('\n')
   },
 })
@@ -57,7 +54,7 @@ const NoteHeading = Heading.extend({
   renderMarkdown(node, helpers, context) {
     // 標題只能有一行
     const text = (this.parent?.(node, helpers, context) ?? '').replace(/\s*\n\s*/g, ' ')
-    if (/^## *$/.test(text)) return isNested(context) ? '&nbsp;' : ''
+    if (/^## *$/.test(text)) return ''
     // 結尾的 # 會被當成標題記號而消失
     return text.replace(/(#+)(\s*)$/, '\\$1$2')
   },
@@ -120,6 +117,12 @@ const isEmptyBlock = ({ type, content = [] }: JSONContent) =>
   (type === 'paragraph' && content.length === 0) ||
   (type === 'heading' && !content.some((child) => child.text?.trim()))
 
+/** 清單與引用內沒有文字的小標題無法原樣還原，改存成空白段落 */
+function replaceEmptyHeadings(node: JSONContent): JSONContent {
+  if (node.type === 'heading') return isEmptyBlock(node) ? { type: 'paragraph' } : node
+  return node.content ? { ...node, content: node.content.map(replaceEmptyHeadings) } : node
+}
+
 /** 套件會跳脫所有可能的符號；關掉的語法不必跳脫，搜尋原文才找得到 */
 function unescapeUnused(markdown: string) {
   return markdown
@@ -151,5 +154,8 @@ export function serializeNote(content: JSONContent) {
   const blocks = content.content ?? []
   // 最後的空白段落是編輯器為了方便輸入而留的；沒有文字的小標題也不存
   const last = blocks.findLastIndex((block) => !isEmptyBlock(block))
-  return unescapeUnused(manager.serialize({ ...content, content: blocks.slice(0, last + 1) }))
+  const kept = blocks
+    .slice(0, last + 1)
+    .map((block) => (block.type === 'heading' ? block : replaceEmptyHeadings(block)))
+  return unescapeUnused(manager.serialize({ ...content, content: kept }))
 }

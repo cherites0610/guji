@@ -81,10 +81,18 @@ it('沒有文字的小標題不儲存', () => {
   expect(serializeNote(doc(p(t('內文')), h(br), h()))).toBe('內文')
 })
 
-it('引用與項目內沒有文字的小標題存成空白段落', () => {
-  const markdown = serializeNote(doc(quote(h(), p(t('內文')))))
+it.each([
+  ['引用開頭', quote(h(), p(t('內文'))), quote(p(), p(t('內文')))],
+  ['引用內只有小標題', quote(h()), quote(p())],
+  ['引用內只有空格', quote(p(t('內文')), h(t(' ')), p(t('下'))), quote(p(t('內文')), p(), p(t('下')))],
+  ['項目第二段', ul(li(p(t('甲')), h()), li(p(t('乙')))), ul(li(p(t('甲')), p()), li(p(t('乙'))))],
+  ['項目內只有空格', ul(li(p(t('甲')), h(t(' ')))), ul(li(p(t('甲')), p()))],
+  ['項目內只有換行', ul(li(p(t('甲')), h(br, br))), ul(li(p(t('甲')), p()))],
+])('清單與引用內沒有文字的小標題存成空白段落：%s', (_name, content, expected) => {
+  // 編輯器輸出的空白小標題沒有 content 欄位，因此要經過編輯器
+  const markdown = serializeNote(make(doc(content)).getJSON())
   const reopened = make(parseNote(markdown)).getJSON()
-  expect(reopened).toEqual(doc(quote(p(), p(t('內文')))))
+  expect(reopened, JSON.stringify(markdown)).toEqual(make(doc(expected)).getJSON())
   expect(serializeNote(reopened)).toBe(markdown)
 })
 
